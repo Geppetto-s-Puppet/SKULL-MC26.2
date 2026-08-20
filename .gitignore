@@ -1,0 +1,33 @@
+# --- Gradle -----------------------------------------------------------------
+.gradle/
+build/
+
+# The wrapper itself is committed on purpose. Loom 1.17.19 will not resolve under
+# Gradle 9.3.x, so a clone that falls back to whatever Gradle is on the machine
+# will fail to configure. gradle/wrapper/gradle-wrapper.jar must stay tracked.
+
+# --- Dev server -------------------------------------------------------------
+# Worlds, logs and crash reports, but more importantly server.properties carries
+# a management-server secret and an rcon password, and ops.json carries a real
+# account UUID. None of that belongs in a public repository.
+run/
+
+# --- IDEs -------------------------------------------------------------------
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+.vscode/
+.settings/
+.classpath
+.project
+bin/
+
+# --- Tooling that is not part of the mod ------------------------------------
+*.exe
+
+# --- OS ---------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
