@@ -4,6 +4,7 @@ import dev.skull.SkullConfig;
 import dev.skull.nav.SkullClimberNavigation;
 import dev.skull.nav.SkullFlankerNavigation;
 import dev.skull.nav.SkullGroundNavigation;
+import dev.skull.variant.FallNerve;
 import dev.skull.variant.SkullVariant;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
@@ -29,10 +30,18 @@ public abstract class MobNavigationMixin {
         if (!SkullConfig.enabled) {
             return;
         }
-        if (!((Object) this instanceof Zombie zombie)) {
+        if (!((Object) this instanceof Zombie zombie)
+                || zombie instanceof net.minecraft.world.entity.monster.zombie.Drowned) {
             return;
         }
-        PathNavigation navigation = switch (SkullVariant.of(zombie)) {
+        SkullVariant variant = SkullVariant.of(zombie);
+        if (variant.drags()) {
+            // A Dragger walks like any other zombie. The whole creature is the line, and
+            // giving the body tricks as well would only make it harder to get away from
+            // something that is already dragging you back.
+            return;
+        }
+        PathNavigation navigation = switch (variant) {
             case CLIMBER -> new SkullClimberNavigation(zombie, level);
             case FLANKER -> new SkullFlankerNavigation(zombie, level);
             default -> new SkullGroundNavigation(zombie, level);
@@ -42,16 +51,24 @@ public abstract class MobNavigationMixin {
 
     /**
      * The walk evaluator asks the mob how far it can drop before it will hand out a
-     * descending edge. A Climber takes no fall damage, so telling the truth here is what
-     * turns "there is no way down from this roof" into a route.
+     * descending edge, and vanilla answers with about three blocks plus whatever health is
+     * spare -- which for a Runner on three hearts is barely four. A Runner pays a fifth of
+     * the usual fall damage and a Climber pays none, so telling the truth here is what
+     * turns "there is no way down from this ledge" into a route, and it is most of what
+     * separates a zombie that can do a drop course from one that stands at the top of it.
      */
     @Inject(method = "getMaxFallDistance", at = @At("HEAD"), cancellable = true)
-    private void skull$climberFallReach(CallbackInfoReturnable<Integer> cir) {
-        if (!SkullConfig.enabled || !SkullConfig.climberFallImmunity) {
+    private void skull$fallReach(CallbackInfoReturnable<Integer> cir) {
+        if (!SkullConfig.enabled) {
             return;
         }
-        if ((Object) this instanceof Zombie zombie && SkullVariant.of(zombie).climbs()) {
-            cir.setReturnValue(SkullConfig.climberMaxFallDistance);
+        if (!((Object) this instanceof Zombie zombie)
+                || zombie instanceof net.minecraft.world.entity.monster.zombie.Drowned) {
+            return;
         }
+        if (SkullVariant.of(zombie).climbs() && !SkullConfig.climberFallImmunity) {
+            return;
+        }
+        cir.setReturnValue(FallNerve.maxDrop(zombie));
     }
 }

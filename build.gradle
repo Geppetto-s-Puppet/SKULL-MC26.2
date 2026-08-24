@@ -41,3 +41,87 @@ java {
     sourceCompatibility = JavaVersion.VERSION_25
     targetCompatibility = JavaVersion.VERSION_25
 }
+
+// --- CUDA -------------------------------------------------------------------------------
+//
+// The flow-field kernel is one .cu file and one DLL, built here so that `gradlew build`
+// produces a mod that already has its GPU half. It is deliberately optional: no CUDA
+// toolkit means the task is skipped, the jar ships without a native, and the mod runs on
+// its CPU pathfinder with /skull gpu refusing to turn on. Nothing about the Java build
+// depends on the device existing.
+
+def cudaHome = System.getenv("CUDA_PATH")
+def nvcc = cudaHome ? file("${cudaHome}/bin/nvcc.exe") : null
+if (nvcc == null || !nvcc.exists()) {
+    // CUDA_PATH is not always set for a Gradle daemon started from a plain shell.
+    def guess = file("C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA")
+    if (guess.isDirectory()) {
+        def newest = guess.listFiles()?.findAll { it.isDirectory() }?.sort { it.name }?.last()
+        if (newest != null && file("${newest}/bin/nvcc.exe").exists()) {
+            nvcc = file("${newest}/bin/nvcc.exe")
+        }
+    }
+}
+
+// sm_89 is Ada, which is the RTX 40 series. The PTX is emitted alongside it so a newer card
+// can JIT the kernel rather than refusing to load it.
+def cudaArch = project.findProperty("cuda_arch") ?: "sm_89"
+
+tasks.register("cudaLib") {
+    group = "build"
+    description = "Compiles native/skull_flow.cu into the GPU pathfinding library."
+
+    def source = file("native/skull_flow.cu")
+    def outDir = layout.buildDirectory.dir("cuda/natives").get().asFile
+    def library = new File(outDir, "skull_flow.dll")
+
+    inputs.file(source)
+    outputs.file(library)
+    onlyIf {
+        if (nvcc == null) {
+            logger.lifecycle("[SKULL] nvcc not found -- skipping the CUDA kernel. " +
+                    "The mod will build and run on its CPU pathfinder.")
+            return false
+        }
+        return true
+    }
+
+    doLast {
+        outDir.mkdirs()
+        // nvcc drives the host compiler for the C++ half, and on Windows that is cl.exe,
+        // which is only on PATH inside a Visual Studio environment. Rather than demand the
+        // build be started from a developer prompt, vcvars64 is sourced for this call alone.
+        def vcvars = [
+            "C:/Program Files/Microsoft Visual Studio/18/Community/VC/Auxiliary/Build/vcvars64.bat",
+            "C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Auxiliary/Build/vcvars64.bat",
+            "C:/Program Files/Microsoft Visual Studio/2022/BuildTools/VC/Auxiliary/Build/vcvars64.bat",
+            "C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Auxiliary/Build/vcvars64.bat",
+        ].collect { file(it) }.find { it.exists() }
+
+        def compile = "\"${nvcc}\" -O3 -arch=${cudaArch} -Xcompiler /wd4819 --shared " +
+                "-o \"${library}\" \"${source}\""
+        def line = vcvars != null ? "call \"${vcvars}\" >nul && ${compile}" : compile
+
+        def out = new ByteArrayOutputStream()
+        def result = providers.exec {
+            commandLine "cmd", "/c", line
+            ignoreExitValue = true
+        }
+        def execOut = result.standardOutput.asText.get() + result.standardError.asText.get()
+        if (result.result.get().exitValue != 0) {
+            throw new GradleException("nvcc failed:\n${execOut}")
+        }
+        logger.lifecycle("[SKULL] built ${library}")
+    }
+}
+
+// Packed at /natives/skull_flow.dll, which is where FlowSolver looks last. A loose DLL in
+// the run directory or in build/natives wins over the packed one, so kernel work does not
+// need the jar rebuilt. It goes onto the jar rather than into the resources source set,
+// which would drag a compiled binary into the sources jar as well.
+tasks.named("jar") {
+    dependsOn("cudaLib")
+    from(layout.buildDirectory.dir("cuda")) {
+        include("natives/*.dll")
+    }
+}

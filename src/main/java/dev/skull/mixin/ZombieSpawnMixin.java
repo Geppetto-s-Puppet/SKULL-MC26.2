@@ -28,7 +28,7 @@ public abstract class ZombieSpawnMixin {
             self.discard();
             return;
         }
-        VariantApplier.apply(self, level);
+        VariantApplier.applyStats(self, level);
         dev.skull.spawn.Reinforcements.drawCompanions(self, level, reason);
     }
 }

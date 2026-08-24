@@ -32,7 +32,10 @@ public abstract class ConsumableMixin {
         }
         if (Freshness.stageOf(stack, level).isSpoiled()) {
             entity.addEffect(new MobEffectInstance(MobEffects.HUNGER,
-                    SkullConfig.spoiledHungerTicks, 0));
+                    SkullConfig.spoiledHungerTicks, 0, false, false, false));
+            // A full day of it. Rotten food should be a decision, not a shrug.
+            entity.addEffect(new MobEffectInstance(MobEffects.POISON,
+                    SkullConfig.afflictionTicks, 0, false, false, false));
         }
     }
 }

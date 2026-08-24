@@ -19,14 +19,14 @@ import net.minecraft.world.entity.Entity;
  */
 public enum JumpSkill {
 
-    /** Clears a two-block gap. Slightly slower than a sprinting player. */
-    BASIC(0.20D, 3.05D, 3.05D, 0.80D, 0.95D),
+    /** Clears a two-block gap. The slowest of them still matches a sprinting player. */
+    BASIC(0.20D, 3.05D, 3.05D, 1.00D, 1.08D),
 
     /** Clears a three-block gap, the everyday sprint jump. */
-    COMPETENT(0.60D, 4.05D, 3.05D, 0.90D, 1.10D),
+    COMPETENT(0.60D, 4.05D, 3.05D, 1.05D, 1.15D),
 
     /** Clears a four-block gap, and a three-block gap onto a rise. */
-    EXPERT(1.00D, 5.05D, 4.05D, 1.00D, 1.20D);
+    EXPERT(1.00D, 5.05D, 4.05D, 1.12D, 1.25D);
 
     private final double cumulativeShare;
     private final double maxFlatSpan;

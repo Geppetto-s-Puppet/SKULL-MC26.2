@@ -19,6 +19,6 @@ public abstract class WolfSpawnMixin {
     private void skull$makeHound(ServerLevelAccessor level, DifficultyInstance difficulty,
                                  EntitySpawnReason reason, SpawnGroupData data,
                                  CallbackInfoReturnable<SpawnGroupData> cir) {
-        HoundSetup.apply((Wolf) (Object) this, level);
+        HoundSetup.applyStats((Wolf) (Object) this, level);
     }
 }

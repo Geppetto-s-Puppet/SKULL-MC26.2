@@ -30,7 +30,11 @@ public final class VariantHead {
 
     private static final String CLIMBER_TEXTURE =
             "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUv"
-            + "NzM4M2E1NDY2MWUzMTFmOTQ3MThlYzJkNGFhNTg3ZDIyNDU1M2VlOTI0YWZiYjdkNDAxMjZjNjZmNjAwZGQ2MCJ9fX0=";
+            + "ZjU0Y2QwNmM0ZTQ5MjFmMzUwZDJlMTRhYjkxNDY5NGQyYzZmZDZhYjhmM2IxMjhmZTZkMjRkNDVmZWQ0Y2VmZiJ9fX0=";
+
+    private static final String DRAGGER_TEXTURE =
+            "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUv"
+            + "NDVlZDU0MTBmNDg2YTkzN2JkNDhmOGJkYTY3ODk5Yjk3YjcwMmY4N2NhYjA4ZjgzMjUyZmEzYWQwZThmZGU0MCJ9fX0=";
 
     private static final String FLANKER_TEXTURE =
             "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUv"
@@ -68,6 +72,7 @@ public final class VariantHead {
     private static String displayName(SkullVariant variant) {
         return switch (variant) {
             case CLIMBER -> "Zombie";
+            case DRAGGER -> "Mutant Squid";
             case FLANKER -> "Zombie Steve";
             default -> "Zombie Alex";
         };
@@ -75,7 +80,8 @@ public final class VariantHead {
 
     private static String headId(SkullVariant variant) {
         return switch (variant) {
-            case CLIMBER -> "42972";
+            case CLIMBER -> "124944";
+            case DRAGGER -> "119734";
             case FLANKER -> "71554";
             default -> "32065";
         };
@@ -86,7 +92,9 @@ public final class VariantHead {
         profiles.put(SkullVariant.RUNNER, profile(
                 UUID.fromString("5ce4a1b8-3f2d-4a71-9c0e-32065aabcdef"), "ZombieAlex", RUNNER_TEXTURE));
         profiles.put(SkullVariant.CLIMBER, profile(
-                UUID.fromString("5ce4a1b8-3f2d-4a71-9c0e-42972aabcdef"), "Zombie", CLIMBER_TEXTURE));
+                UUID.fromString("5ce4a1b8-3f2d-4a71-9c0e-124944abcdef"), "Zombie", CLIMBER_TEXTURE));
+        profiles.put(SkullVariant.DRAGGER, profile(
+                UUID.fromString("5ce4a1b8-3f2d-4a71-9c0e-119734abcdef"), "MutantSquid", DRAGGER_TEXTURE));
         profiles.put(SkullVariant.FLANKER, profile(
                 UUID.fromString("5ce4a1b8-3f2d-4a71-9c0e-71554aabcdef"), "ZombieSteve", FLANKER_TEXTURE));
         return profiles;

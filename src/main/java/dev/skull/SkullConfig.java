@@ -58,7 +58,7 @@ public final class SkullConfig {
      * the navigation object is built, which is before spawn finishes, and the jump and
      * climb edges make the search fan out much faster than vanilla assumes.
      */
-    public static volatile int minVisitedNodes = 4000;
+    public static volatile int minVisitedNodes = 1500;
 
     /** Ticks a zombie waits after a jump attempt before trying another. */
     public static volatile int jumpCooldownTicks = 12;
@@ -69,11 +69,49 @@ public final class SkullConfig {
     /** Ticks a zombie stops attempting jumps for after giving up on one. */
     public static volatile int jumpBanTicks = 80;
 
-    /** How many blocks of wall a Climber will plan to scale in one go. */
-    public static volatile int climbEdgeHeight = 6;
+    /** Lets a Climber cross a ceiling to reach a point directly above its quarry. */
+    public static volatile boolean climberCeilingCrawl = true;
+
+    /** Cost per block of travel along a ceiling or across a face. */
+    public static volatile double ceilingCostPerBlock = 1.6D;
 
     /** Cost charged per block climbed, so climbers still prefer walking where they can. */
-    public static volatile double climbCostPerBlock = 1.0D;
+    public static volatile double climbCostPerBlock = 0.6D;
+
+    /**
+     * Drop below which the Climber lets go instead of lowering itself. A Climber takes no
+     * fall damage, so past this it is simply faster to fall.
+     */
+    public static volatile double clingReleaseDrop = 2.5D;
+
+    /**
+     * Blocks per tick a Climber moves while holding on, in any direction.
+     *
+     * <p>A clinging Climber is steered directly rather than through the vanilla climbing
+     * machinery, because that machinery cannot express what a climber does. It supplies a
+     * fixed upward speed and nothing else: horizontal control while airborne is 0.02 a
+     * tick, and {@code handleOnClimbable} then clamps sideways movement to 0.15 and the
+     * fall to 0.15. Coming out from under an overhang -- moving outwards, away from the
+     * only thing being held -- is not slow under those rules, it is unavailable.
+     */
+    public static volatile double climbSpeed = 0.135D;
+
+    /** Degrees a Climber turns per tick while on a wall. */
+    public static volatile float climbTurnRate = 20.0F;
+
+    /** Blocks a Climber will plan to drop straight off a wall or ceiling in one edge. */
+    public static volatile int clingDropHeight = 24;
+
+    /**
+     * Ticks a Climber may hang without reaching the next waypoint before it lets go and
+     * re-plans. Ordinary stuck detection is switched off while clinging -- going straight
+     * up covers no horizontal ground and trips it immediately -- so this is the only thing
+     * standing between a wedged Climber and hanging there for the rest of the night.
+     */
+    public static volatile int clingStallTicks = 70;
+
+    /** Cost of a deliberate drop off a wall, per edge rather than per block: it is free. */
+    public static volatile double clingDropCost = 1.0D;
 
     /**
      * Fall distance a Climber pretends it can survive, which is what lets the vanilla
@@ -82,6 +120,119 @@ public final class SkullConfig {
     public static volatile int climberMaxFallDistance = 64;
 
     // --- Flanker ---------------------------------------------------------------
+
+    // --- targeting --------------------------------------------------------------
+
+    /** Ticks between re-checking who the nearest victim is. */
+    public static volatile int retargetInterval = 60;
+
+    /** A new candidate must be this much nearer before a mob switches, to stop dithering. */
+    public static volatile double retargetSwitchMargin = 0.55D;
+
+    /**
+     * How far a creature looks for a victim that is not a player. Deliberately far shorter
+     * than the follow range: a player is found with a cheap nearest-player query, while
+     * villagers and livestock need a box sweep, and a 160 block box is a tick eater.
+     */
+    public static volatile double secondaryTargetRange = 28.0D;
+
+    /** Hunts villagers when no player is in reach. */
+    public static volatile boolean targetVillagers = true;
+
+    /** Hunts livestock and other friendly mobs when neither a player nor a villager is. */
+    public static volatile boolean targetFriendlyMobs = true;
+
+    /**
+     * How far past its follow range a creature will hold on to a victim before giving up
+     * on it. Nothing in vanilla drops the target once the vanilla target goals are gone,
+     * so without this a zombie chases the same person across the world for ever.
+     */
+    public static volatile double targetDropRangeSlack = 1.15D;
+
+    // --- last known position ------------------------------------------------------
+
+    /**
+     * Sends a Climber that has lost its victim to the place it last had them. Climbers
+     * only: the other breeds are meant to differ on exactly this point.
+     */
+    public static volatile boolean quarrySearch = true;
+
+    /**
+     * Requires line of sight before the position is worth remembering. Off by default: a
+     * SKULL creature knows where you are within its follow range whether or not it can see
+     * you, and turning this on makes Climbers hunt by sight instead.
+     */
+    public static volatile boolean quarryRequiresSight = false;
+
+    /** Ticks a remembered position stays worth walking to. One minute. */
+    public static volatile int quarryMemoryTicks = 1200;
+
+    /** Ticks spent trying to reach it before the trail is called cold. */
+    public static volatile int quarryPatienceTicks = 600;
+
+    /** Ticks between re-issuing the move order while searching. */
+    public static volatile int quarryRepathTicks = 20;
+
+    /** How near counts as having got there. */
+    public static volatile double quarryArriveRange = 2.0D;
+
+    public static volatile double quarrySearchSpeed = 1.0D;
+
+    // --- drops ------------------------------------------------------------------
+
+    /** SKULL creatures drop no rotten flesh. Equipment and rare drops are untouched. */
+    public static volatile boolean suppressFleshDrops = true;
+
+    /** SKULL creatures give no experience. */
+    public static volatile boolean suppressExperience = true;
+
+    // --- Leech ------------------------------------------------------------------
+
+    public static volatile boolean leechEnabled = true;
+    public static volatile double leechMinScale = 0.3D;
+    public static volatile double leechMaxScale = 0.5D;
+
+    /** Health, in half-hearts: 3 to 6 hearts. */
+    public static volatile double leechMinHealth = 6.0D;
+    public static volatile double leechMaxHealth = 12.0D;
+
+    /** Half a heart a bite. The horror is that it does not stop, not that it hits hard. */
+    public static volatile double leechAttackDamage = 1.0D;
+
+    public static volatile double leechSpeed = 1.1D;
+    public static volatile double leechFollowRange = 64.0D;
+    public static volatile double leechChaseSpeed = 2.2D;
+    public static volatile int leechBiteCooldown = 16;
+    public static volatile int leechRepathTicks = 5;
+
+    /**
+     * A Leech out of water is a fish out of water. This scales its movement speed on land
+     * only; the attribute is restored the moment it is swimming again, so the chase across
+     * open water is untouched.
+     */
+    public static volatile double leechLandSpeedScale = 0.25D;
+    public static volatile double leechBeachedSpeed = 0.6D;
+    public static volatile int leechBeachedRepathTicks = 30;
+
+    /** How far a stranded Leech will look for water to get back into. */
+    public static volatile int leechWaterSearchRadius = 16;
+
+    /**
+     * Share of fish that come up a Leech. Fish shoal, and there are a great many of them in
+     * open water, so replacing every one of them buries the coast in Leeches.
+     */
+    public static volatile double leechFromFishChance = 0.14D;
+
+    /** No new Leech appears if this many are already within the radius below. */
+    public static volatile int leechAreaCap = 5;
+    public static volatile double leechCapRadius = 24.0D;
+
+    /**
+     * Removes salmon and cod that do not become Leeches, rather than leaving them swimming.
+     * The water is meant to hold Leeches and nothing else; an ordinary fish in it is the
+     * visible remains of a roll the player never saw.
+     */
+    public static volatile boolean removeVanillaFish = true;
 
     // --- Hound -----------------------------------------------------------------
 
@@ -107,6 +258,21 @@ public final class SkullConfig {
 
     /** Blocks a Hound flows over without breaking stride. */
     public static volatile double houndStepHeight = 1.0D;
+
+    /** Hounds arrive together: this many at least, and at most. */
+    public static volatile int houndMinPack = 3;
+    public static volatile int houndMaxPack = 10;
+
+    /** How far apart a newly arrived pack is scattered. */
+    public static volatile double houndPackSpread = 6.0D;
+
+    /**
+     * Hounds are wolves, which the vanilla mob cap counts as animals rather than monsters,
+     * so nothing else stops them accumulating. No new pack appears if this many are already
+     * within the radius below.
+     */
+    public static volatile int houndAreaCap = 14;
+    public static volatile double houndCapRadius = 64.0D;
 
     /** How far off a Hound counts another as part of this hunt. */
     public static volatile double houndPackAwareness = 24.0D;
@@ -151,6 +317,81 @@ public final class SkullConfig {
     /** Ticks between re-issuing a move order, so the pack is not re-pathing every tick. */
     public static volatile int houndRepathTicks = 6;
 
+    // --- Dragger ------------------------------------------------------------------
+
+    public static volatile boolean draggerEnabled = true;
+
+    /** Stops squid arriving on their own, so the only ones about are the ones on Draggers. */
+    public static volatile boolean suppressSquidSpawns = true;
+
+    /** How far a Dragger will cast. Beyond this it just walks at you like anything else. */
+    public static volatile double dragCastRange = 32.0D;
+
+    /** Ticks between casts. Ten seconds, and only while nothing is on the line already. */
+    public static volatile int dragCastInterval = 200;
+
+    /**
+     * Blocks per tick the hook travels: a bow held about six tenths of the way to full,
+     * which is fast enough to be hard to sidestep and slow enough that running across the
+     * line beats running along it.
+     */
+    public static volatile double dragHookSpeed = 1.6D;
+
+    /** How much of the victim's own motion the cast leads by. One is a perfect lead. */
+    public static volatile double dragLeadFactor = 1.0D;
+
+    /** Ticks a cast stays in the air before it is a miss. */
+    public static volatile int dragFlightTicks = 40;
+
+    /** Speed added towards the Dragger each tick while the line holds. */
+    public static volatile double dragPull = 0.09D;
+
+    /** Distance at which the line parts, the same way a rod's does. */
+    public static volatile double dragSnapDistance = 28.0D;
+
+    /** Most ink dots drawn along the line at once. */
+    public static volatile int dragLineDots = 24;
+
+    /**
+     * Ticks between sweeps for tackle squid that have come loose from their Dragger.
+     * A backstop for worlds saved before the pair started dying together properly, and for
+     * anything else that manages to separate them; twenty seconds is often enough that
+     * nobody will ever see one and rare enough to cost nothing.
+     */
+    public static volatile int draggerSweepInterval = 400;
+
+    /**
+     * How much of the victim's measured speed carries over between ticks when the lead is
+     * worked out. Higher is steadier and slower to react; a single tick of a player's
+     * movement is far too noisy to aim by on its own.
+     */
+    public static volatile double dragDriftSmoothing = 0.75D;
+
+    /**
+     * How much of the line the Dragger takes in by backing away reaches the victim. One
+     * would be a rope with no give in it at all; rather less than that reads as a rope.
+     */
+    public static volatile double dragHaulShare = 0.6D;
+
+    /** Makes a Dragger back away once the hook is in, to drag its catch into the horde. */
+    public static volatile boolean dragRetreat = true;
+
+    public static volatile double dragRetreatSpeed = 1.0D;
+    public static volatile int dragRetreatRepathTicks = 10;
+
+    /**
+     * How far the retreat goes, as a share of the distance at which the line parts. Backing
+     * off past that would break the very drag it is trying to make use of.
+     */
+    public static volatile double dragRetreatHoldShare = 0.6D;
+
+    /**
+     * Ticks of failing to find anywhere to retreat to before the Dragger gives the movement
+     * back to the melee goal. Holding MOVE while achieving nothing is how it ends up stood
+     * still with a line out.
+     */
+    public static volatile int dragRetreatBaulkTicks = 20;
+
     // --- spawning ---------------------------------------------------------------
 
     /**
@@ -181,6 +422,48 @@ public final class SkullConfig {
 
     /** Hunger inflicted by eating something spoiled. */
     public static volatile int spoiledHungerTicks = 600;
+
+    // --- world rules --------------------------------------------------------------
+
+    /** Beds stop ending the night. */
+    public static volatile boolean nightCannotBeSlept = true;
+
+    /** Nether portals stop being an exit. */
+    public static volatile boolean portalsNeverTransit = true;
+    public static volatile int portalDelayTicks = 2000000000;
+
+    // --- inventory ----------------------------------------------------------------
+
+    /** Restricts the player to the hotbar by filling the main inventory with blockers. */
+    public static volatile boolean hotbarOnly = true;
+
+    /**
+     * Interaction reach for Flankers, in blocks: the survival player default.
+     *
+     * <p>Setting the attribute is not by itself enough. A mob's melee reach comes from
+     * {@code Mob.DEFAULT_ATTACK_REACH} -- about 0.83 of a block -- and ENTITY_INTERACTION_RANGE
+     * is only consulted for players, so the value written here did nothing until
+     * {@code MobMeleeRangeMixin} started reading it.
+     */
+    public static volatile double flankerInteractionRange = 3.0D;
+
+    /** Makes ENTITY_INTERACTION_RANGE govern melee reach for SKULL creatures. */
+    public static volatile boolean attributeMeleeRange = true;
+
+    /** Inclusive range of inventory slots to lock. 9 to 35 is the main grid; 0-8 is the belt. */
+    public static volatile int lockedFirstSlot = 9;
+    public static volatile int lockedLastSlot = 35;
+
+    /** Ticks between refilling any locked slot that has come free. */
+    public static volatile int hotbarLockSweepTicks = 20;
+
+    // --- afflictions --------------------------------------------------------------
+
+    /** One Minecraft day. Long enough that an injury shapes the rest of the day. */
+    public static volatile int afflictionTicks = 24000;
+
+    /** A fall that hurts leaves the player slowed for a day. */
+    public static volatile boolean fallLeavesLimp = true;
 
     // --- durability -------------------------------------------------------------
 
@@ -288,6 +571,14 @@ public final class SkullConfig {
     /** Shortest hop worth generating an edge for; below this the walk edges cover it. */
     public static volatile double minJumpSpan = 1.9D;
 
+    /**
+     * Emits the corner hop: block to block across a shared corner, where the two squares
+     * beside it are holes. Vanilla will not take a diagonal in that situation and the jump
+     * candidates are all too long to describe it, so without this a staircase of offset
+     * blocks stops a Runner that can clear four block gaps.
+     */
+    public static volatile boolean cornerHops = true;
+
     /** Suppresses natural spawning of every hostile except SKULL zombies. */
     public static volatile boolean hostileZombiesOnly = true;
 
@@ -325,6 +616,75 @@ public final class SkullConfig {
      * telling apart the hard jumps.
      */
     public static volatile float composureFloor = 0.45F;
+
+    // --- GPU swarm pathfinding -----------------------------------------------------
+
+    /**
+     * Runs pathfinding on the GPU instead of per-mob A*. Off is the CPU behaviour this mod
+     * shipped with, unchanged, and is what everything falls back to whenever the field has
+     * no answer -- so this is a switch between two live systems, not a feature flag over
+     * half-finished code.
+     */
+    public static volatile boolean gpu = false;
+
+    /** Half-width of a field box, in blocks. The box is this squared, times the height. */
+    public static volatile int gpuFieldRadius = 48;
+
+    /** Height of a field box. Enough for a hillside and the cave under it. */
+    public static volatile int gpuFieldHeight = 48;
+
+    /** Ticks between solves. One second is the age a chase field can carry unnoticed. */
+    public static volatile int gpuRebuildInterval = 20;
+
+    /** Past this age a field is not used at all, however little else is on offer. */
+    public static volatile int gpuFieldMaxAge = 60;
+
+    /** Most fields solved at once, across every dimension. One per cluster of players. */
+    public static volatile int gpuMaxFields = 4;
+
+    /**
+     * Chunk sections read per tick while a field is being scanned. This is the only part of
+     * GPU mode that costs the server thread anything, so it is the number to turn down if
+     * the tick time moves: lower is slower to refresh, never worse.
+     */
+    public static volatile int gpuSectionsPerTick = 16;
+
+    /** Relaxation passes the solver will spend before it settles for what it has. */
+    public static volatile int gpuMaxPasses = 400;
+
+    /** Blocks of drop the field will route down. Deliberately conservative next to a Runner. */
+    public static volatile int gpuMaxDrop = 4;
+
+    /** Longest gap the field will jump. Matches the expert four-block hop. */
+    public static volatile double gpuMaxJumpSpan = 4.3D;
+
+    /** Extra cost for wading, which is slow enough to be worth walking round. */
+    public static volatile double gpuFluidCost = 2.0D;
+
+    /**
+     * Inside this range of its goal a mob goes back to A*. Short searches are cheap and the
+     * field is up to a second old, which is precisely the wrong thing to be at knife range.
+     */
+    public static volatile double gpuNearRange = 14.0D;
+
+    /** How far a requested goal may be from a field seed and still count as the same goal. */
+    public static volatile double gpuGoalSlack = 6.0D;
+
+    /** Blocks up or down to look for a cell with a route, when the mob's own has none. */
+    public static volatile int gpuStartReach = 3;
+
+    /** Blocks below a player to look for the ground the field should be seeded on. */
+    public static volatile int gpuSeedReach = 4;
+
+    /** Longest route read out of a field in one go. */
+    public static volatile int gpuMaxPathNodes = 160;
+
+    /**
+     * Sends Climbers and Flankers through the field as well. Off by default: the field is a
+     * ground graph with one cost function, and those two breeds exist because they do not
+     * use one.
+     */
+    public static volatile boolean gpuIncludeSpecialists = false;
 
     /** Ticks of unbroken pursuit after which the focus bonus is fully applied. */
     public static volatile int focusFullTicks = 600;

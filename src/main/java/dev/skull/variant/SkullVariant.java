@@ -25,7 +25,7 @@ public enum SkullVariant {
      * almost anywhere. It does not jump gaps; it just keeps coming, from further away.
      */
     CLIMBER(
-            2.5D,
+            2.8D,
             48.0D, 96.0D,                   // hunts across a much wider area than a Runner
             2.0D, 10.0D,                    // health, in half-hearts (1 - 5 hearts)
             SpeedBase.VANILLA_ZOMBIE, 0.8D, 1.1D,
@@ -38,11 +38,27 @@ public enum SkullVariant {
      * that meeting one should feel like being outsmarted rather than swarmed.
      */
     FLANKER(
-            1.0D,
+            0.7D,
             64.0D, 120.0D,                  // has to track the player across a whole area
             4.0D, 10.0D,                    // health, in half-hearts (2 - 5 hearts)
             SpeedBase.VANILLA_ZOMBIE, 0.9D, 1.1D,
             4.0D
+    ),
+
+    /**
+     * Carries a squid on its head and fishes with it. Everything about the body is
+     * deliberately ordinary -- vanilla speed, vanilla pathing, no parkour, no climbing --
+     * because the threat is not the zombie. It is the line: once the hook is in you, you
+     * are being reeled towards it, and walking away is no longer a decision you get to make.
+     *
+     * <p>Rare on purpose, at a tenth of the Flanker's share.
+     */
+    DRAGGER(
+            0.07D,
+            32.0D, 64.0D,
+            20.0D, 20.0D,                   // health, in half-hearts: a flat 10 hearts
+            SpeedBase.VANILLA_ZOMBIE, 1.0D, 1.0D,
+            1.0D                            // half a heart a hit
     );
 
     /** What a variant's speed fraction is measured against. */
@@ -118,6 +134,10 @@ public enum SkullVariant {
 
     public boolean flanks() {
         return this == FLANKER;
+    }
+
+    public boolean drags() {
+        return this == DRAGGER;
     }
 
     /**

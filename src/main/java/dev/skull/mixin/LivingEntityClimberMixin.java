@@ -1,14 +1,18 @@
 package dev.skull.mixin;
 
 import dev.skull.SkullConfig;
+import dev.skull.nav.SkullClimberNavigation;
 import dev.skull.variant.SkullVariant;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
@@ -25,9 +29,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class LivingEntityClimberMixin {
 
     /**
-     * Spiders climb by reporting themselves as being on a climbable block whenever they
-     * are pressed against something. Reusing that means the whole vanilla climbing path --
-     * upward movement, holding position, letting go -- applies unchanged.
+     * Whether the mob counts as being on a ladder.
+     *
+     * <p>A planned climb no longer relies on this for movement -- see
+     * {@code skull$climbTravel} -- but plenty of other vanilla code asks the question, and
+     * a Climber holding a wall should answer yes. What it must not do is answer yes
+     * everywhere: {@code handleOnClimbable} clamps horizontal speed to a third of walking
+     * pace and replaces gravity with a slow slide for as long as this holds, and in a cave
+     * there is a wall within reach of nearly every cell. Judging it from the blocks nearby
+     * is what left Climbers wading around underground and drifting down the walls they
+     * meant to climb.
+     *
+     * <p>So: yes while following a climb, and otherwise only in the honest spider case --
+     * pressed into something hard enough to have collided with it, which is also what keeps
+     * the vanilla "walk at the wall and go up it" fallback working when the search has
+     * nothing to offer.
      */
     @Inject(method = "onClimbable", at = @At("HEAD"), cancellable = true)
     private void skull$climbAnyWall(CallbackInfoReturnable<Boolean> cir) {
@@ -38,9 +54,42 @@ public abstract class LivingEntityClimberMixin {
         if (!(self instanceof Zombie) || !SkullVariant.of(self).climbs()) {
             return;
         }
-        if (self.horizontalCollision) {
+        if (isClinging(self) || self.horizontalCollision) {
             cir.setReturnValue(true);
         }
+    }
+
+    /**
+     * Hands movement to the navigation for as long as the Climber is holding on.
+     *
+     * <p>Vanilla movement cannot do what a climber does. {@code handleOnClimbable} clamps
+     * horizontal speed to 0.15 a tick, airborne steering supplies 0.02 a tick of
+     * acceleration, and the only vertical control on offer is a fixed 0.2 upwards. Nothing
+     * in that set expresses moving out from under an overhang, which is the move that gets
+     * a climber round a lip -- so under vanilla rules the Climber had no way out and either
+     * hung there or slid off with whatever momentum it had left.
+     *
+     * <p>{@code travel} is a three-line dispatcher between the fluid, elytra and air cases,
+     * so standing in for it costs nothing but the air case, and the Climber is not in a
+     * fluid while clinging.
+     */
+    @Inject(method = "travel", at = @At("HEAD"), cancellable = true)
+    private void skull$climbTravel(Vec3 input, CallbackInfo ci) {
+        LivingEntity self = (LivingEntity) (Object) this;
+        if (!SkullConfig.enabled || !SkullConfig.climberWallClimb) {
+            return;
+        }
+        if (self instanceof Mob mob
+                && mob.getNavigation() instanceof SkullClimberNavigation nav
+                && nav.applyClingTravel()) {
+            ci.cancel();
+        }
+    }
+
+    private static boolean isClinging(LivingEntity self) {
+        return self instanceof Mob mob
+                && mob.getNavigation() instanceof SkullClimberNavigation nav
+                && nav.isClinging();
     }
 
     @Inject(method = "causeFallDamage", at = @At("HEAD"), cancellable = true)
@@ -62,10 +111,10 @@ public abstract class LivingEntityClimberMixin {
     @ModifyVariable(method = "causeFallDamage", at = @At("HEAD"), index = 3, argsOnly = true)
     private float skull$runnerSoftLanding(float multiplier) {
         LivingEntity self = (LivingEntity) (Object) this;
-        if (!SkullConfig.enabled || !(self instanceof Zombie)) {
+        if (!SkullConfig.enabled || !dev.skull.spawn.SkullMob.isOurs(self)) {
             return multiplier;
         }
-        if (SkullVariant.of(self).climbs()) {
+        if (self instanceof Zombie && SkullVariant.of(self).climbs()) {
             return multiplier;
         }
         return multiplier * SkullConfig.runnerFallDamageScale;

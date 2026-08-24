@@ -29,6 +29,14 @@ public final class SpawnPolicy {
         if (!SkullConfig.enabled || !SkullConfig.hostileZombiesOnly) {
             return false;
         }
+        // Squid are the exception among harmless things: a Dragger comes with one already
+        // fitted, and every loose one in the world is a second squid the player has to tell
+        // apart from that at a glance. So none of them arrive on their own.
+        if (mob instanceof net.minecraft.world.entity.animal.squid.Squid) {
+            return SkullConfig.suppressSquidSpawns && isOverworld(level)
+                    && (reason == EntitySpawnReason.NATURAL
+                        || reason == EntitySpawnReason.CHUNK_GENERATION);
+        }
         if (!(mob instanceof Enemy) || mob instanceof Zombie) {
             return false;
         }

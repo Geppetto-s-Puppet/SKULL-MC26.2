@@ -1,7 +1,7 @@
 package dev.skull.nav;
 
 import dev.skull.SkullConfig;
-import dev.skull.variant.Boldness;
+import dev.skull.variant.FallNerve;
 import dev.skull.variant.JumpSkill;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.PathNavigationRegion;
@@ -32,8 +32,17 @@ public class SkullNodeEvaluator extends WalkNodeEvaluator {
     /** Every (dx, dz) whose length is a plausible jump, nearest first. */
     private static final int[][] JUMP_CANDIDATES = buildCandidates();
 
+    /** The four corner hops, which are too short for the candidate list to carry. */
+    private static final int[][] CORNERS = {{1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+
     /** Landing heights to try, in preference order: level, up one, then progressively down. */
     private static final int LANDING_UP = 1;
+
+    /**
+     * How much longer the second jump in a direction has to be than the first. Without a
+     * gap between them the pair is two near-identical hops and the long option is wasted.
+     */
+    private static final double SECOND_JUMP_RATIO = 1.6D;
 
     private RouteJitter jitter;
 
@@ -59,15 +68,24 @@ public class SkullNodeEvaluator extends WalkNodeEvaluator {
     }
 
     /**
-     * At most one jump per compass octant, and the shortest one in that octant, so the
-     * search gets a spread of genuinely different options instead of a fan of near
-     * duplicates all heading the same way.
+     * Two jumps per compass octant: the shortest available, and one distinctly longer.
+     *
+     * <p>One per octant was cheaper and quietly wrong. Candidates are tried nearest first,
+     * so a two-block hop anywhere in the north-easterly quadrant consumed the octant and
+     * suppressed the four-block diagonal in the same quadrant -- and on a staggered course
+     * the long diagonal is routinely the only edge that goes anywhere. Keeping a second,
+     * genuinely different option per direction is what makes those routes findable without
+     * turning the neighbour set into a fan of near-duplicates.
      */
     private int addJumps(Node[] out, Node from, int count) {
         JumpSkill skill = skill();
         double maxSpan = skill.maxFlatSpan();
-        int maxDrop = maxDrop();
-        boolean[] octantUsed = new boolean[8];
+        int maxDrop = FallNerve.maxDrop(this.mob);
+
+        count = addCornerHops(out, from, count, maxDrop);
+
+        int[] hits = new int[8];
+        double[] firstSpan = new double[8];
 
         for (int[] offset : JUMP_CANDIDATES) {
             if (count >= out.length) {
@@ -78,13 +96,72 @@ public class SkullNodeEvaluator extends WalkNodeEvaluator {
                 continue;
             }
             int octant = octantOf(offset[0], offset[1]);
-            if (octantUsed[octant]) {
+            if (hits[octant] >= 2) {
+                continue;
+            }
+            if (hits[octant] == 1 && span < firstSpan[octant] * SECOND_JUMP_RATIO) {
                 continue;
             }
             Node landing = tryJump(from, offset[0], offset[1], span, maxDrop, skill);
             if (landing != null) {
                 out[count++] = landing;
-                octantUsed[octant] = true;
+                if (hits[octant] == 0) {
+                    firstSpan[octant] = span;
+                }
+                hits[octant]++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * The hop across a corner, from one block to the one touching it only diagonally.
+     *
+     * <p>Nothing else in the system can produce this move. Vanilla will only take a
+     * diagonal when both squares beside it are walkable, which over a corner gap they are
+     * not, and the jump candidates start at nearly two blocks because below that the
+     * vanilla walk edges normally suffice. A staircase of offset blocks is therefore a wall
+     * to a Runner that can clear a four-block gap, which is the sort of thing that reads as
+     * the pathfinding being broken rather than the zombie being bad at parkour.
+     */
+    private int addCornerHops(Node[] out, Node from, int count, int maxDrop) {
+        if (!SkullConfig.cornerHops) {
+            return count;
+        }
+        if (!isClear(from.x, from.y + 1, from.z) || !isClear(from.x, from.y + 2, from.z)) {
+            return count;
+        }
+        double span = Math.sqrt(2.0D);
+        for (int[] corner : CORNERS) {
+            if (count >= out.length) {
+                return count;
+            }
+            int dx = corner[0];
+            int dz = corner[1];
+            PathType sideX = getCachedPathType(from.x + dx, from.y, from.z);
+            PathType sideZ = getCachedPathType(from.x, from.y, from.z + dz);
+            // The body has to fit through the corner, and at least one side has to be a
+            // hole -- if both are ground this is an ordinary diagonal step and vanilla has
+            // already emitted it.
+            if (!passable(sideX) || !passable(sideZ)) {
+                continue;
+            }
+            if (sideX != PathType.OPEN && sideZ != PathType.OPEN) {
+                continue;
+            }
+            if (!isClear(from.x + dx, from.y + 1, from.z)
+                    || !isClear(from.x, from.y + 1, from.z + dz)) {
+                continue;
+            }
+            Node landing = landingAt(from, from.x + dx, from.z + dz, 0, span);
+            if (landing == null) {
+                landing = landingAt(from, from.x + dx, from.z + dz, LANDING_UP, span);
+            }
+            for (int drop = 1; landing == null && drop <= maxDrop; drop++) {
+                landing = landingAt(from, from.x + dx, from.z + dz, -drop, span);
+            }
+            if (landing != null) {
+                out[count++] = landing;
             }
         }
         return count;
@@ -179,7 +256,10 @@ public class SkullNodeEvaluator extends WalkNodeEvaluator {
     }
 
     private boolean isClear(int x, int y, int z) {
-        PathType type = getCachedPathType(x, y, z);
+        return passable(getCachedPathType(x, y, z));
+    }
+
+    private static boolean passable(PathType type) {
         return type == PathType.OPEN || type == PathType.WALKABLE;
     }
 
@@ -187,24 +267,6 @@ public class SkullNodeEvaluator extends WalkNodeEvaluator {
     private JumpSkill skill() {
         Mob self = this.mob;
         return self == null ? JumpSkill.BASIC : JumpSkill.of(self);
-    }
-
-    /**
-     * Vanilla charges one point of damage per block fallen past the safe distance, so the
-     * health a zombie is willing to spend converts directly into blocks of drop.
-     */
-    private int maxDrop() {
-        int safe = SkullConfig.safeFallDistance;
-        Mob self = this.mob;
-        if (self == null) {
-            return safe;
-        }
-        float spare = Math.max(0.0F, self.getHealth() - SkullConfig.fallHealthReserve);
-        // A Runner only pays a fifth of the usual damage, so the same spare health buys it
-        // five times the drop. Planning has to know that or it will refuse free shortcuts.
-        float scale = Math.max(0.05F, SkullConfig.runnerFallDamageScale);
-        int extra = Math.round(Boldness.fall(self) * spare / scale);
-        return safe + Math.min(extra, SkullConfig.maxExtraFallBlocks);
     }
 
     private static float jumpCost(double span, int dy) {
@@ -227,8 +289,8 @@ public class SkullNodeEvaluator extends WalkNodeEvaluator {
         for (int dx = -reach; dx <= reach; dx++) {
             for (int dz = -reach; dz <= reach; dz++) {
                 double span = Math.hypot(dx, dz);
-                // Below about two blocks the vanilla walk edges already cover it. The top
-                // end is the expert four-block gap, which is a span of five.
+                // Below about two blocks the vanilla walk edges and the corner hops above
+                // already cover it. The top end is the expert four-block gap, span five.
                 if (span < SkullConfig.minJumpSpan || span > 5.2D) {
                     continue;
                 }

@@ -3,6 +3,7 @@ package dev.skull.spawn;
 import dev.skull.SkullConfig;
 import dev.skull.hound.HoundSetup;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -33,16 +34,42 @@ public final class Reinforcements {
         if (zombie.getRandom().nextDouble() >= SkullConfig.houndInsteadOfZombieChance) {
             return false;
         }
-        Wolf hound = EntityTypes.WOLF.create(zombie.level(), EntitySpawnReason.NATURAL);
-        if (hound == null) {
+        ServerLevel server = level.getLevel();
+        RandomSource random = zombie.getRandom();
+
+        // Wolves count in a different mob category from monsters, so the vanilla cap does
+        // nothing to hold them back. Packs have to be limited here, or a few nights of
+        // spawning fills the area with them and takes the tick budget with it.
+        AABB around = zombie.getBoundingBox().inflate(SkullConfig.houndCapRadius);
+        int existing = server.getEntitiesOfClass(Wolf.class, around,
+                other -> other.isAlive() && !other.isTame()).size();
+        int room = SkullConfig.houndAreaCap - existing;
+        if (room <= 0) {
             return false;
         }
-        hound.snapTo(zombie.getX(), zombie.getY(), zombie.getZ(), zombie.getYRot(), 0.0F);
-        hound.finalizeSpawn(level, level.getLevel().getCurrentDifficultyAt(hound.blockPosition()),
-                EntitySpawnReason.NATURAL, null);
-        HoundSetup.apply(hound, level);
-        level.addFreshEntity(hound);
-        return true;
+
+        int wanted = SkullConfig.houndMinPack
+                + random.nextInt(SkullConfig.houndMaxPack - SkullConfig.houndMinPack + 1);
+        int size = Math.min(wanted, room);
+
+        int spawned = 0;
+        for (int i = 0; i < size; i++) {
+            Wolf hound = EntityTypes.WOLF.create(server, EntitySpawnReason.NATURAL);
+            if (hound == null) {
+                break;
+            }
+            double spread = SkullConfig.houndPackSpread;
+            hound.snapTo(zombie.getX() + (random.nextDouble() - 0.5D) * spread,
+                    zombie.getY(),
+                    zombie.getZ() + (random.nextDouble() - 0.5D) * spread,
+                    random.nextFloat() * 360.0F, 0.0F);
+            hound.finalizeSpawn(level, server.getCurrentDifficultyAt(hound.blockPosition()),
+                    EntitySpawnReason.NATURAL, null);
+            HoundSetup.applyStats(hound, level);
+            server.addFreshEntity(hound);
+            spawned++;
+        }
+        return spawned > 0;
     }
 
     public static void drawCompanions(Zombie origin, ServerLevelAccessor level,
