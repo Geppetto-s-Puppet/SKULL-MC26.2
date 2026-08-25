@@ -136,6 +136,35 @@ public final class SkullConfig {
      */
     public static volatile double secondaryTargetRange = 28.0D;
 
+    /**
+     * How close a player has to be to settle it outright, whatever else is standing there.
+     *
+     * <p>Inside this, the horde wants you and nothing else, and it costs nothing to decide:
+     * no lookup of what else is around happens at all. Which is also the hot path -- during
+     * a siege every creature in the horde is inside this radius of somebody.
+     */
+    public static volatile double playerOutranksWithin = 16.0D;
+
+    /**
+     * How many times nearer than the player a villager has to be before the horde turns
+     * aside for it. Three, so a player twenty blocks off keeps a zombie that is standing on
+     * top of a villager, and a player eighty blocks off does not.
+     *
+     * <p>This is the number that decides whether a village is ever actually attacked.
+     * Preference used to be absolute: a player anywhere in the follow range -- which is
+     * between thirty-two and a hundred and twenty blocks depending on the breed, through
+     * walls, with no line of sight needed -- outranked a villager standing next to the
+     * creature. With one player online that is every zombie in the world, so nothing ever
+     * touched a villager, a golem or an animal while anybody was logged in.
+     */
+    public static volatile double villagerPreference = 3.0D;
+
+    /** The same for golems. Between the villagers they guard and the livestock. */
+    public static volatile double guardPreference = 4.0D;
+
+    /** And for livestock: five times nearer, or the horde walks past the cow. */
+    public static volatile double friendlyPreference = 5.0D;
+
     /** Hunts villagers when no player is in reach. */
     public static volatile boolean targetVillagers = true;
 
@@ -395,6 +424,81 @@ public final class SkullConfig {
     // --- spawning ---------------------------------------------------------------
 
     /**
+     * How far from every player one of ours may be before it is sent home. Zero disables it.
+     *
+     * <p>A hundred and twenty-eight because that is the entity tracking range: past it a mob
+     * is not sent to any client at all, so removing it is something nobody can witness. Lower
+     * would turn over faster and would also mean creatures winking out in plain sight, which
+     * is worse than the cost of carrying them.
+     *
+     * <p>Vanilla culls at the same distance and that is the point -- this is not meant to be
+     * more aggressive, it is meant to be unconditional. Vanilla asks the creature first, and
+     * two of the three things this mod adds were answering no: a Hound because a wolf is
+     * livestock and livestock never despawns, a Leech because it had been marked permanent.
+     * Both are fixed at the source; this catches whatever the next one turns out to be.
+     */
+    public static volatile double cullDistance = 128.0D;
+
+    /** Ticks between culls. Not hot: it is a backstop, not a scheduler. */
+    public static volatile int cullInterval = 100;
+
+    /**
+     * Most SKULL mobs allowed within {@link #localCrowdRadius} of a spawn attempt.
+     *
+     * <p>The one number that decides whether several people can play at once. Vanilla caps
+     * hostiles globally and by loaded chunk count, which is the wrong shape twice over here:
+     * the companion draws are summoned and so are not counted against it at all, and four
+     * players in four places are granted four areas worth of allowance while the tick is
+     * only ever spent where they actually are.
+     *
+     * <p>It is a ceiling on the worst place, not a reduction everywhere. Nothing thins out
+     * until a spot is genuinely crowded, and each player has their own budget, so a siege at
+     * one of them costs the other three nothing.
+     *
+     * <p>This is the <b>full moon</b> number, not the every-night one: the cap in force is
+     * this scaled by {@link dev.skull.spawn.Moon#share}, which divides half of it evenly
+     * across the nights before the last and then doubles for the last. On the four night
+     * cycle that is 40, 80, 120 and then 240 -- the full moon is worth as much as the three
+     * nights leading up to it put together, which is what makes it the one that is looked
+     * forward to rather than the top of a ramp.
+     */
+    public static volatile int localCrowdCap = 240;
+
+    /** Radius the crowd cap counts over. About one player render distance of trouble. */
+    public static volatile double localCrowdRadius = 48.0D;
+
+    /**
+     * Share of the cap at which companion draws start thinning, rather than stopping dead.
+     * A horde that arrives at full strength and then halts reads as the spawner breaking.
+     */
+    public static volatile double localCrowdTaper = 0.7D;
+
+    // --- the moon -------------------------------------------------------------------
+
+    /**
+     * Whether the mod keeps its own moon at all. Off makes every night a full one: the cap
+     * sits at its ceiling and breaching is never held back.
+     */
+    public static volatile boolean moonCycle = true;
+
+    /**
+     * Nights from one full moon to the next. Vanilla is eight, which is a week of waiting.
+     *
+     * <p>It is also the number the population is divided into: the moon fills by one part
+     * of this each night and the crowd cap fills with it, so four days means quarters.
+     */
+    public static volatile int moonCycleDays = 4;
+
+    /** Whether the crowd cap follows the moon, or simply sits at its ceiling every night. */
+    public static volatile boolean moonScalesCrowdCap = true;
+
+    /**
+     * Ticks at the start of a new world during which nothing of ours turns up on its own.
+     * Twenty minutes, which is exactly one Minecraft day. Zero switches the window off.
+     */
+    public static volatile int spawnGraceTicks = 24000;
+
+    /**
      * Extra zombies drawn alongside each naturally spawned one, each at the chance below.
      * Two draws at a half gives twice the population on average. The companions spawn with
      * a different reason so they cannot draw companions of their own -- without that the
@@ -457,12 +561,145 @@ public final class SkullConfig {
     /** Ticks between refilling any locked slot that has come free. */
     public static volatile int hotbarLockSweepTicks = 20;
 
+    // --- what an idle crowd costs -----------------------------------------------------
+
+    /**
+     * Ticks creatures with nothing to hunt, and nobody near them, at a reduced rate.
+     *
+     * <p>The single biggest lever on a server carrying a horde, and the least visible: it
+     * changes nothing about how anything behaves, only how often the question is asked. See
+     * {@link dev.skull.spawn.Drowse}.
+     */
+    public static volatile boolean drowseEnabled = true;
+
+    /**
+     * Everything within this of a player, or of anything being hunted, thinks every tick.
+     *
+     * <p>This is the fighting, and it has to be exact. Thirty-two blocks is comfortably
+     * outside anything a creature does to a player and comfortably inside the range at which
+     * a stutter would be noticeable.
+     */
+    public static volatile double drowseNearDistance = 32.0D;
+
+    /** Past this, decisions are at their coarsest. Between the two they are halved. */
+    public static volatile double drowseFarDistance = 64.0D;
+
+    /**
+     * Ticks between decisions in the middle band, and beyond the far one.
+     *
+     * <p>These can be much larger than they look, because a throttled creature keeps moving:
+     * its navigation and controls still run every tick, so it follows the path it already has
+     * at full resolution and only re-decides occasionally. Sixteen is eight tenths of a
+     * second between decisions, which at sixty-four blocks and behind a building is not
+     * something anyone can see -- what it costs is that the creature commits a little longer
+     * to a plan that has gone stale.
+     */
+    public static volatile int drowseMidStride = 4;
+    public static volatile int drowseFarStride = 16;
+
+    // --- breaking in -----------------------------------------------------------------
+
+    /**
+     * Lets zombies break through the things players put in their way.
+     *
+     * <p>Glass in every colour, glass panes, every door wooden or iron, every trapdoor and
+     * every fence gate. None of those is soft -- a wooden door is harder than stone -- so
+     * this is not a rule about materials; it is a rule about what a barrier is for. A horde
+     * that a pane of glass stops forever is a horde that can be ignored.
+     */
+    public static volatile boolean breachEnabled = true;
+
+    /**
+     * Confines all of that to the night of a full moon.
+     *
+     * <p>A horde that can be through the wall on any given night makes a base a thing you
+     * rebuild every morning rather than a thing you hold, and there is no evening on which
+     * the player is allowed to be somewhere other than behind it. Once every four nights,
+     * announced by a moon that has been filling all week, the walls are the point again --
+     * and on the other three the doors hold, so the night is about what is outside them.
+     *
+     * <p>This is every kind of breaking, not only the defence set: it is also what stops a
+     * Stalker digging through the dirt and what shuts off the one vanilla goal that would
+     * still take a block, the turtle egg.
+     */
+    public static volatile boolean breachOnlyOnFullMoon = true;
+
+    /** Also lets a Stalker go through anything no harder than dirt. */
+    public static volatile boolean stalkerBreachesSoftBlocks = true;
+
+    /**
+     * The softness a Stalker will dig through. Dirt is exactly 0.5, which is the intent.
+     *
+     * <p>Worth knowing where the line falls: sand, gravel, glass, leaves, snow, netherrack
+     * and mud are all at or under it; a grass block is 0.6 and so is <em>not</em> included,
+     * which surprises people. Raise it to 0.6 to take in grass and clay.
+     */
+    public static volatile double stalkerBreachHardness = 0.5D;
+
+    /** Ticks of work before anything gives, plus this much again per point of hardness. */
+    public static volatile int breachBaseTicks = 20;
+    public static volatile int breachTicksPerHardness = 40;
+
+    /** Ticks between swings while breaking, for the sound and the arm. */
+    public static volatile int breachSwingInterval = 5;
+
+    /** How many blocks ahead to look for something worth breaking. */
+    public static volatile int breachReach = 2;
+
+    /**
+     * Ticks between looking around for something to break. Not hot on its own, but it is one
+     * of the few things every mob in a horde does, so it is on a timer rather than a tick.
+     */
+    public static volatile int breachScanInterval = 10;
+
+    // --- Stalker ---------------------------------------------------------------------
+
+    /**
+     * Whether Stalkers hide at all. Off leaves the breed intact and simply visible, which is
+     * the setting to reach for if the invisibility is ever doing something strange -- a
+     * Stalker that never cloaks is a Climber that hits harder, not a broken creature.
+     */
+    public static volatile boolean stalkerCloaks = true;
+
+    /**
+     * Silences the Stalker outright, in both of its states.
+     *
+     * <p>A creature whose whole method is arriving unannounced cannot be groaning its way
+     * across the floor towards you: the idle moan is the one thing in the game that reliably
+     * tells a player a zombie is in the room, and hearing it from something they cannot see
+     * gives away the position that is the entire creature. It stays silent when revealed as
+     * well -- there is no moment where the noise would be a warning rather than a giveaway,
+     * and a Stalker that starts making sounds the instant it becomes visible would simply be
+     * telling the player when it had decided to attack.
+     */
+    public static volatile boolean stalkerSilent = true;
+
+    /**
+     * Ticks a Stalker stays revealed after being hurt. Five seconds.
+     *
+     * <p>Long enough that vanishing again mid-fight is not an option, and that a player who
+     * has landed a hit gets to see what they hit.
+     */
+    public static volatile int stalkerAssaultAfterHurt = 100;
+
+    /**
+     * How close prey has to be before a Stalker stops hiding. Five blocks.
+     *
+     * <p>Comfortably outside its reach, so the reveal comes fractionally before the blow
+     * rather than with it. Being hit by something that was never there at all is a bug
+     * report; being hit by something that appeared a moment earlier is the creature working.
+     */
+    public static volatile double stalkerAssaultRange = 5.0D;
+
     // --- afflictions --------------------------------------------------------------
 
-    /** One Minecraft day. Long enough that an injury shapes the rest of the day. */
-    public static volatile int afflictionTicks = 24000;
+    /**
+     * Half a Minecraft day. Long enough that an injury shapes what is left of it, short
+     * enough that it is not the whole of the next one as well.
+     */
+    public static volatile int afflictionTicks = 12000;
 
-    /** A fall that hurts leaves the player slowed for a day. */
+    /** A fall that hurts leaves the player slowed for half a day. */
     public static volatile boolean fallLeavesLimp = true;
 
     // --- durability -------------------------------------------------------------
@@ -508,6 +745,40 @@ public final class SkullConfig {
 
     /** Extra path cost for a cell the player can currently see. */
     public static volatile double flankerViewCost = 2.5D;
+
+    // --- shared bookkeeping ---------------------------------------------------------
+
+    /**
+     * Ticks between rebuilds of the shared level census.
+     *
+     * <p>The census is what stops this mod being quadratic in the size of the horde: one
+     * pass indexes every mob for every system that wants to know what is nearby, instead of
+     * each mob asking the world for itself. Half a second of staleness is invisible in every
+     * question asked of it -- who is worth hunting, how crowded is it here, which Hounds are
+     * in this pack -- and turning it down buys nothing but sweeps.
+     */
+    public static volatile int censusInterval = 10;
+
+    /**
+     * Ticks between surveys of the places worth ambushing one player from.
+     *
+     * <p>A survey reads six hundred columns of terrain and casts a few hundred rays, so it
+     * is the most expensive single thing on the server thread. It is shared by every Flanker
+     * hunting that player, only runs while at least one of them is, and only one survey
+     * anywhere runs per pass.
+     */
+    public static volatile int postSurveyInterval = 100;
+
+    /**
+     * Posts kept per compass sector on the shortlist. Eight sectors, so this times eight is
+     * how many candidates a Flanker chooses between.
+     *
+     * <p>Per sector rather than a flat best-N on purpose: a flat list collapses onto whichever
+     * side of the player scores highest, and then every Flanker is bidding for the same side.
+     * Keeping a few in each direction is what leaves the one coming from the north somewhere
+     * northerly to go, which is the whole pincer.
+     */
+    public static volatile int postsPerSector = 4;
 
     /** Sweep radius around the player when looking for a post. */
     public static volatile int postSearchRadius = 24;
@@ -625,10 +896,10 @@ public final class SkullConfig {
      * no answer -- so this is a switch between two live systems, not a feature flag over
      * half-finished code.
      */
-    public static volatile boolean gpu = false;
+    public static volatile boolean gpu = true;
 
     /** Half-width of a field box, in blocks. The box is this squared, times the height. */
-    public static volatile int gpuFieldRadius = 48;
+    public static volatile int gpuFieldRadius = 64;
 
     /** Height of a field box. Enough for a hillside and the cave under it. */
     public static volatile int gpuFieldHeight = 48;
@@ -636,8 +907,44 @@ public final class SkullConfig {
     /** Ticks between solves. One second is the age a chase field can carry unnoticed. */
     public static volatile int gpuRebuildInterval = 20;
 
+    /**
+     * How far a victim may drift from the middle of its box before the box follows.
+     *
+     * <p>Reading the terrain into a box is the only part of GPU mode that costs the server
+     * thread anything, and a box that recentres every cycle re-reads all of it on every step
+     * the victim takes. This is the hysteresis: nothing is re-read at all while a fight stays
+     * in one place, and a player running flat out costs one re-read for every this-many
+     * blocks of ground they cover.
+     *
+     * <p>Turning it up saves re-reads and lets the coverage go lopsided, which strands the
+     * mobs on the far side; turning it down keeps the coverage even and pays for it in scans.
+     */
+    public static volatile int gpuRecentre = 16;
+
+    /**
+     * Blocks of margin a victim needs inside a box before it counts as covered.
+     *
+     * <p>Has to exceed the solver skirt, which is one cell, and wants to be comfortably more:
+     * a victim near the edge is one about to leave, and moving the box is the expensive thing.
+     */
+    public static volatile int gpuSeedMargin = 12;
+
+    /**
+     * Ticks before a box re-reads its terrain from scratch regardless.
+     *
+     * <p>Individual block changes are noticed as they happen, so this is purely a backstop
+     * for anything that changes the world without going through a block update -- a chunk
+     * finishing generation next door, another mod moving terrain about. Long, because a full
+     * re-read is four hundred thousand block lookups and the thing it is guarding against is
+     * rare.
+     */
+    public static volatile int gpuFullRescanInterval = 600;
+
+    /** Ticks an unused box is kept standing, in case its victim comes back to it. */
+    public static volatile int gpuBoxKeepTicks = 200;
+
     /** Past this age a field is not used at all, however little else is on offer. */
-    public static volatile int gpuFieldMaxAge = 60;
+    public static volatile int gpuFieldMaxAge = 90;
 
     /** Most fields solved at once, across every dimension. One per cluster of players. */
     public static volatile int gpuMaxFields = 4;
@@ -647,13 +954,21 @@ public final class SkullConfig {
      * GPU mode that costs the server thread anything, so it is the number to turn down if
      * the tick time moves: lower is slower to refresh, never worse.
      */
-    public static volatile int gpuSectionsPerTick = 16;
+    public static volatile int gpuSectionsPerTick = 64;
 
     /** Relaxation passes the solver will spend before it settles for what it has. */
     public static volatile int gpuMaxPasses = 400;
 
-    /** Blocks of drop the field will route down. Deliberately conservative next to a Runner. */
-    public static volatile int gpuMaxDrop = 4;
+    /**
+     * Blocks of drop the field will route down.
+     *
+     * <p>Deliberately the most any creature in the mod would ever accept, rather than a safe
+     * middle: {@code safeFallDistance} plus {@code maxExtraFallBlocks}. The field is solved
+     * once for everyone, and every individual is then checked against the steps it is offered
+     * -- so being generous here costs a timid zombie nothing, while being cautious here would
+     * quietly delete routes a bold one has always been able to take.
+     */
+    public static volatile int gpuMaxDrop = 11;
 
     /** Longest gap the field will jump. Matches the expert four-block hop. */
     public static volatile double gpuMaxJumpSpan = 4.3D;
@@ -666,9 +981,6 @@ public final class SkullConfig {
      * field is up to a second old, which is precisely the wrong thing to be at knife range.
      */
     public static volatile double gpuNearRange = 14.0D;
-
-    /** How far a requested goal may be from a field seed and still count as the same goal. */
-    public static volatile double gpuGoalSlack = 6.0D;
 
     /** Blocks up or down to look for a cell with a route, when the mob's own has none. */
     public static volatile int gpuStartReach = 3;

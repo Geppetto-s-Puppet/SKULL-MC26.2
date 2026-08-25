@@ -2,28 +2,27 @@ package dev.skull.gpu;
 
 import dev.skull.SkullConfig;
 import dev.skull.SkullMod;
-import dev.skull.spawn.SkullMob;
+import dev.skull.debug.Timings;
+import dev.skull.hunt.Census;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
-import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.material.FluidState;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -31,17 +30,17 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Keeps a flow field solved and current for every place worth having one, and hands routes
+ * Keeps a flow field solved and current wherever something is being hunted, and hands routes
  * out of it to whoever asks.
  *
  * <p>Three phases, and each is on the thread that can afford it:
  *
  * <ul>
  *   <li><b>Scan</b> is on the server thread, because block states may only be read there.
- *       It is sliced across ticks -- a fixed number of chunk sections each -- so the cost
- *       is a fraction of a millisecond per tick rather than a visible stall once a second.
- *       Sections that are pure air are recognised as such and skipped whole, which is most
- *       of the box above ground.</li>
+ *       It is the only part of this that costs the tick anything, so almost all of the
+ *       engineering here is about not doing it. A box keeps its terrain between solves and
+ *       is only re-read where the world actually changed; a fight that stays in one place
+ *       re-reads nothing at all, indefinitely.</li>
  *   <li><b>Solve</b> is on one worker thread and on the GPU. Nothing waits for it. The
  *       finished fields are swapped in on a later tick, which is the double buffering the
  *       whole design turns on: blocking a tick on the device would give back in TPS
@@ -50,9 +49,10 @@ import java.util.concurrent.atomic.AtomicLong;
  *       point of all of it.</li>
  * </ul>
  *
- * <p>Fields are built around what is being hunted, one per cluster of victims, and only
- * where something is actually hunting. Nothing is solved speculatively: the device is not
- * free, and a field nobody reads is the most expensive thing it could be doing.
+ * <p>Boxes persist between cycles and are matched back to the victims they were built for,
+ * rather than being rebuilt from scratch each time. That is what makes the terrain reusable:
+ * an origin that does not move is an array that does not need refilling. The origin is
+ * snapped to a coarse grid so that ordinary walking about does not move it either.
  */
 public final class SwarmFields {
 
@@ -61,17 +61,20 @@ public final class SwarmFields {
     private static volatile ExecutorService solver;
 
     private static final AtomicLong SOLVED = new AtomicLong();
-    private static final AtomicLong SERVED = new AtomicLong();
     private static final AtomicLong FAILED = new AtomicLong();
+    private static final AtomicLong SECTIONS_READ = new AtomicLong();
     private static volatile long lastSolveNanos;
     private static volatile long lastScanNanos;
     private static volatile int lastPasses;
 
-    /** Live fields, replaced wholesale. Read from the server thread, written from it too. */
+    /** Live fields, replaced wholesale. Read and written on the server thread. */
     private volatile List<FlowField> published = List.of();
 
-    /** The build in progress on the server thread, or null between cycles. */
-    private List<Build> scanning;
+    /** Boxes that survive between cycles, so their terrain can be reused. */
+    private final List<Box> boxes = new ArrayList<>();
+
+    /** The boxes being scanned this cycle, in order; null between cycles. */
+    private List<Box> scanning;
     private int scanCursor;
 
     private Future<List<FlowField>> pending;
@@ -100,6 +103,9 @@ public final class SwarmFields {
             return;
         }
         for (ServerLevel level : server.getAllLevels()) {
+            // No test for players here on purpose. A field is only ever built because
+            // something is being hunted, which already means there are mobs and therefore
+            // loaded chunks; an empty dimension falls out at the census with no work done.
             BY_LEVEL.computeIfAbsent(level.dimension(), key -> new SwarmFields())
                     .tickLevel(level, server.getTickCount());
         }
@@ -115,30 +121,57 @@ public final class SwarmFields {
         }
     }
 
+    /**
+     * A block changed. Marks the section it sits in for re-reading, in whichever boxes cover
+     * it, and does nothing at all if none do.
+     *
+     * <p>Called from every block placement in the world, so it is written to be cheap in the
+     * overwhelmingly common case of the block being nowhere near a field: a handful of
+     * integer comparisons against at most a few boxes, and no allocation.
+     */
+    public static void blockChanged(ServerLevel level, BlockPos pos) {
+        if (!SkullConfig.enabled || !SkullConfig.gpu || BY_LEVEL.isEmpty()) {
+            return;
+        }
+        SwarmFields state = BY_LEVEL.get(level.dimension());
+        if (state == null) {
+            return;
+        }
+        List<Box> boxes = state.boxes;
+        for (int i = 0; i < boxes.size(); i++) {
+            boxes.get(i).markDirty(pos);
+        }
+    }
+
     private void tickLevel(ServerLevel level, int tick) {
-        collect(tick);
+        long at = Timings.begin();
+        collect();
+        Timings.end(Timings.Phase.FLOW_ADMIN, at);
+
         if (this.scanning != null) {
+            at = Timings.begin();
             scanSlice(level, tick);
+            Timings.end(Timings.Phase.FLOW_SCAN, at);
             return;
         }
-        if (this.pending != null) {
+        if (this.pending != null || tick - this.cycleStartedAt < SkullConfig.gpuRebuildInterval) {
             return;
         }
-        if (tick - this.cycleStartedAt < SkullConfig.gpuRebuildInterval) {
-            return;
-        }
+
+        at = Timings.begin();
         this.cycleStartedAt = tick;
-        List<Build> builds = plan(level);
-        if (builds.isEmpty()) {
+        List<Box> wanted = plan(level, tick);
+        if (wanted.isEmpty()) {
             this.published = List.of();
-            return;
+        } else {
+            this.scanning = wanted;
+            this.scanCursor = 0;
         }
-        this.scanning = builds;
-        this.scanCursor = 0;
+        Timings.end(Timings.Phase.FLOW_ADMIN, at);
     }
 
     /** Picks up a finished solve and swaps its fields in. */
-    private void collect(int tick) {
+    private void collect() {
         if (this.pending == null || !this.pending.isDone()) {
             return;
         }
@@ -158,101 +191,138 @@ public final class SwarmFields {
     // --- planning ------------------------------------------------------------------
 
     /**
-     * Decides which boxes are worth solving this cycle.
+     * Decides which boxes are worth solving this cycle, reusing the ones already standing.
      *
      * <p>Fields are seeded on what the mobs are actually hunting, not on players. Those are
      * usually the same thing and the distinction still earns its keep three times over: a
      * horde chasing a villager gets a field, a player nobody has noticed yet does not cost
-     * one, and the busiest quarry is solved first when there are more of them than there is
-     * budget for. A field is only ever built because something is hunting -- which is the
-     * only condition under which it would be read.
+     * one, and the busiest victim is solved first when there are more of them than there is
+     * budget for.
      *
-     * <p>Several quarries in one box cost nothing extra. Multi-source is what the solver
-     * does anyway: every cell takes the nearest seed, so one field serves a horde split
-     * between two victims as cheaply as it serves a horde chasing one.
+     * <p>Several victims in one box cost nothing extra. Multi-source is what the solver does
+     * anyway: every cell takes the nearest seed, so one field serves a horde split between
+     * two victims as cheaply as it serves a horde chasing one.
      */
-    private List<Build> plan(ServerLevel level) {
+    private List<Box> plan(ServerLevel level, int tick) {
         int radius = Math.max(16, SkullConfig.gpuFieldRadius);
         int height = Math.max(16, SkullConfig.gpuFieldHeight);
 
-        Map<BlockPos, Integer> hunted = quarries(level);
+        Map<Integer, Census.Hunted> hunted = Census.of(level).hunted();
         if (hunted.isEmpty()) {
+            this.boxes.clear();
             return List.of();
         }
-        // Busiest first, so that when there is not budget for every quarry the ones that
-        // go without are the ones with least chasing them.
-        List<Map.Entry<BlockPos, Integer>> ranked = new ArrayList<>(hunted.entrySet());
-        ranked.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
+        // Busiest first, so that when there is not budget for every victim the ones that go
+        // without are the ones with least chasing them.
+        List<Census.Hunted> ranked = new ArrayList<>(hunted.values());
+        ranked.sort((a, b) -> Integer.compare(b.hunters(), a.hunters()));
 
-        List<Build> builds = new ArrayList<>();
-        for (Map.Entry<BlockPos, Integer> entry : ranked) {
-            BlockPos at = entry.getKey();
-            Build joined = null;
-            for (Build build : builds) {
-                if (build.wouldCover(at, radius)) {
-                    joined = build;
+        for (Box box : this.boxes) {
+            box.beginCycle();
+        }
+
+        List<Box> wanted = new ArrayList<>();
+        for (Census.Hunted quarry : ranked) {
+            BlockPos at = quarry.at();
+            Box joined = null;
+            for (Box box : wanted) {
+                if (box.wouldCover(at)) {
+                    joined = box;
                     break;
                 }
             }
             if (joined != null) {
-                joined.seeds.add(at);
+                joined.addSeed(quarry);
                 continue;
             }
-            if (builds.size() >= SkullConfig.gpuMaxFields) {
+            if (wanted.size() >= SkullConfig.gpuMaxFields) {
                 continue;
             }
-            builds.add(new Build(at, radius, height));
+            // A box whose victim is still comfortably inside it keeps its terrain, and that
+            // is the whole saving: a box that does not move is four hundred thousand block
+            // reads that do not happen. The test is drift from the centre rather than
+            // nearness to the edge, because a box is only useful for the mobs converging on
+            // it from every side -- letting the victim wander to the rim would leave the
+            // creatures behind them covered and the ones in front of them not.
+            Box reused = null;
+            for (Box box : this.boxes) {
+                if (!wanted.contains(box) && box.wellCentred(at)) {
+                    reused = box;
+                    break;
+                }
+            }
+            if (reused == null) {
+                reused = recycle(wanted, radius, height);
+                reused.reposition(level, at, radius, height);
+            }
+            reused.addSeed(quarry);
+            wanted.add(reused);
         }
-        return builds;
+
+        // Boxes nothing is using any more are kept rather than dropped, so that a victim
+        // reappearing near where one already stands gets its terrain back for free.
+        this.boxes.removeIf(box -> !wanted.contains(box)
+                && tick - box.lastWantedAt() > SkullConfig.gpuBoxKeepTicks);
+        for (Box box : wanted) {
+            box.markWanted(tick);
+            box.prepareScan(tick);
+            if (!this.boxes.contains(box)) {
+                this.boxes.add(box);
+            }
+        }
+        return wanted;
     }
 
-    /**
-     * Every victim a SKULL mob currently has, and how many are after it.
-     *
-     * <p>One sweep of the level's entities per rebuild, which at a horde's scale is the
-     * cheapest thing in this file -- and it is the sweep that makes the whole arrangement
-     * demand-driven rather than guessing where the action is.
-     */
-    private static Map<BlockPos, Integer> quarries(ServerLevel level) {
-        Map<BlockPos, Integer> hunted = new java.util.HashMap<>();
-        for (Mob mob : level.getEntities(EntityTypeTest.forClass(Mob.class),
-                candidate -> candidate.isAlive() && SkullMob.isOurs(candidate)
-                        && candidate.getTarget() != null && candidate.getTarget().isAlive())) {
-            LivingEntity quarry = mob.getTarget();
-            if (quarry instanceof Player player && (player.isSpectator() || player.isCreative())) {
-                continue;
+    /** An idle box to move, or a new one if every standing box is in use this cycle. */
+    private Box recycle(List<Box> wanted, int radius, int height) {
+        for (Box box : this.boxes) {
+            if (!wanted.contains(box) && box.fits(radius, height)) {
+                return box;
             }
-            hunted.merge(quarry.blockPosition(), 1, Integer::sum);
         }
-        return hunted;
+        return new Box(radius, height);
     }
 
     // --- scanning ------------------------------------------------------------------
 
     /**
-     * Reads a slice of the world into the flag arrays. Only chunks already loaded are read;
-     * anything else stays solid, which is the honest answer -- a mob must not be routed
-     * through terrain that does not exist yet.
+     * Reads whatever part of the world this cycle actually needs. Only chunks already loaded
+     * are read; anything else stays solid, which is the honest answer -- a mob must not be
+     * routed through terrain that does not exist yet.
      */
     private void scanSlice(ServerLevel level, int tick) {
         long began = System.nanoTime();
         int budget = Math.max(1, SkullConfig.gpuSectionsPerTick);
         while (budget > 0 && this.scanCursor < this.scanning.size()) {
-            Build build = this.scanning.get(this.scanCursor);
-            int done = build.scan(level, budget);
+            Box box = this.scanning.get(this.scanCursor);
+            int done = box.scan(level, budget, tick);
             budget -= done;
-            if (build.finished()) {
+            if (box.scanned()) {
                 this.scanCursor++;
             }
         }
+        SECTIONS_READ.addAndGet(Math.max(0, SkullConfig.gpuSectionsPerTick - budget));
         lastScanNanos = System.nanoTime() - began;
         if (this.scanCursor < this.scanning.size()) {
             return;
         }
-        List<Build> ready = this.scanning;
+        List<Box> ready = this.scanning;
         this.scanning = null;
         this.scanCursor = 0;
-        this.pending = executor().submit(() -> solveAll(ready, tick));
+        // A snapshot, because the boxes go on being used on the server thread while the
+        // worker reads them. Only the flag arrays are shared, and they are not written again
+        // until the solve has been collected.
+        List<Job> jobs = new ArrayList<>(ready.size());
+        for (Box box : ready) {
+            Job job = box.job(tick);
+            if (job != null) {
+                jobs.add(job);
+            }
+        }
+        if (jobs.isEmpty()) {
+            return;
+        }
+        this.pending = executor().submit(() -> solveAll(jobs));
     }
 
     private static ExecutorService executor() {
@@ -277,15 +347,64 @@ public final class SwarmFields {
 
     // --- solving -------------------------------------------------------------------
 
-    private static List<FlowField> solveAll(List<Build> builds, int tick) {
-        List<FlowField> fields = new ArrayList<>(builds.size());
-        for (Build build : builds) {
-            FlowField field = build.solve(tick);
+    /** Everything one solve needs, detached from the box so the worker touches nothing live. */
+    private record Job(int ox, int oy, int oz, int sx, int sy, int sz,
+                       byte[] flags, int[] seedCells, List<Census.Hunted> seeds, int tick) {
+    }
+
+    private static List<FlowField> solveAll(List<Job> jobs) {
+        List<FlowField> fields = new ArrayList<>(jobs.size());
+        for (Job job : jobs) {
+            FlowField field = solve(job);
             if (field != null) {
                 fields.add(field);
             }
         }
         return fields;
+    }
+
+    /**
+     * Solves both gaits over one box.
+     *
+     * <p>Two passes rather than one because the creatures do not all move the same way, and a
+     * single field would have to be wrong for one of them. The terrain upload and the
+     * walkability derivation are the same work either way; what is paid twice is the
+     * relaxation, on a device that had nothing else to do.
+     */
+    private static FlowField solve(Job job) {
+        int cells = job.sx() * job.sy() * job.sz();
+        float[][] cost = new float[FlowField.Gait.ALL.length][];
+        int[][] next = new int[FlowField.Gait.ALL.length][];
+        long began = System.nanoTime();
+        int passes = 0;
+
+        for (FlowField.Gait gait : FlowField.Gait.ALL) {
+            float[] gaitCost = new float[cells];
+            int[] gaitNext = new int[cells];
+            // A span of zero switches the jump edges off entirely, which is what makes the
+            // walking solution a walking solution.
+            float jumpSpan = gait == FlowField.Gait.LEAP
+                    ? (float) SkullConfig.gpuMaxJumpSpan : 0.0F;
+            int took = FlowSolver.solve(job.flags(), job.sx(), job.sy(), job.sz(),
+                    job.seedCells(), gaitCost, gaitNext,
+                    SkullConfig.gpuMaxDrop, SkullConfig.gpuMaxPasses,
+                    SkullConfig.fallCostPerBlock, SkullConfig.jumpCostBase,
+                    (float) SkullConfig.gpuFluidCost, jumpSpan);
+            if (took < 0) {
+                FAILED.incrementAndGet();
+                return null;
+            }
+            cost[gait.ordinal()] = gaitCost;
+            next[gait.ordinal()] = gaitNext;
+            passes += took;
+        }
+
+        long took = System.nanoTime() - began;
+        SOLVED.incrementAndGet();
+        lastSolveNanos = took;
+        lastPasses = passes;
+        return new FlowField(job.ox(), job.oy(), job.oz(), job.sx(), job.sy(), job.sz(),
+                cost, next, job.seeds(), job.tick(), took, passes);
     }
 
     // --- reading -------------------------------------------------------------------
@@ -319,25 +438,25 @@ public final class SwarmFields {
         return best;
     }
 
-    /** @return a seed of this field that answers one of the requested goals, or null. */
-    public static BlockPos matchingSeed(FlowField field, Set<BlockPos> goals) {
-        double slack = SkullConfig.gpuGoalSlack * SkullConfig.gpuGoalSlack;
-        BlockPos best = null;
-        double bestDistance = slack;
-        for (BlockPos seed : field.seeds()) {
-            for (BlockPos goal : goals) {
-                double distance = seed.distSqr(goal);
-                if (distance <= bestDistance) {
-                    bestDistance = distance;
-                    best = goal;
-                }
+    /**
+     * Whether this field was solved towards the thing this mob is actually chasing.
+     *
+     * <p>Matched on the victim, not on where the victim was. The position version of this
+     * looked reasonable and was quietly useless: a field takes a second or two to scan and
+     * solve, anything alive has walked several blocks in that time, and the seed then no
+     * longer resembles the goal being asked about. Every mob fell through to A* and the whole
+     * field system served almost nothing -- while still costing everything it cost to build.
+     */
+    public static boolean solvedFor(FlowField field, LivingEntity quarry) {
+        if (quarry == null) {
+            return false;
+        }
+        for (Census.Hunted seed : field.seeds()) {
+            if (seed.entity() == quarry) {
+                return true;
             }
         }
-        return best;
-    }
-
-    public static void served() {
-        SERVED.incrementAndGet();
+        return false;
     }
 
     // --- status --------------------------------------------------------------------
@@ -355,56 +474,137 @@ public final class SwarmFields {
         return List.of(
                 "fields " + fields + " covering " + cells + " cells"
                         + "  (" + SkullConfig.gpuFieldRadius * 2 + "x" + SkullConfig.gpuFieldHeight
-                        + "x" + SkullConfig.gpuFieldRadius * 2 + " each)",
-                "solves " + SOLVED.get() + "  routes served " + SERVED.get()
+                        + "x" + SkullConfig.gpuFieldRadius * 2 + " each, both gaits)",
+                "solves " + SOLVED.get() + "  routes served " + FlowRouting.served()
+                        + "  declined as unwalkable " + FlowRouting.declined()
                         + "  failures " + FAILED.get(),
-                String.format("last solve %.2f ms in %d passes, last scan slice %.2f ms",
-                        lastSolveNanos / 1.0e6, lastPasses, lastScanNanos / 1.0e6));
+                String.format("last solve %.2f ms in %d passes, last scan slice %.2f ms, "
+                                + "%d sections read in total",
+                        lastSolveNanos / 1.0e6, lastPasses, lastScanNanos / 1.0e6,
+                        SECTIONS_READ.get()),
+                FlowRouting.tallyLine());
     }
 
     // --- one box -------------------------------------------------------------------
 
     /**
-     * A single field under construction: the box, the flag array being filled, the list of
-     * chunk sections still to read, and finally the solve.
+     * A box of terrain that outlives the field solved from it.
+     *
+     * <p>The flags array is the expensive thing in this whole system -- four hundred thousand
+     * block reads on the server thread -- and it is also the thing least likely to have
+     * changed since last time. So it is kept. A box only re-reads the world when it moves,
+     * when something inside it is built or broken, or when it has gone long enough without
+     * either that a missed change is worth catching anyway.
      */
-    private static final class Build {
+    private static final class Box {
 
-        private final int ox;
-        private final int oy;
-        private final int oz;
+        private int ox;
+        private int oy;
+        private int oz;
         private final int sx;
         private final int sy;
         private final int sz;
         private final byte[] flags;
-        private final List<BlockPos> seeds = new ArrayList<>(2);
+
+        private final List<Census.Hunted> seeds = new ArrayList<>(2);
+
+        private int minCx;
+        private int minCz;
+        private int minSy;
+        private int countCz;
+        private int countSy;
+        private int sectionCount;
 
         /**
-         * The chunk sections this box overlaps, held as the corner of a regular grid rather
-         * than a list. Sections are visited in cursor order and the coordinates fall out of
-         * the index, which saves building and carrying an array of a few hundred longs for
-         * every field, every second.
+         * Sections known to have changed since they were last read, as indices into this
+         * box own section grid. Box-local rather than world coordinates, so draining one is
+         * the same call as reading one during a full scan.
          */
-        private final int minCx;
-        private final int minCz;
-        private final int minSy;
-        private final int countCz;
-        private final int countSy;
-        private final int sectionCount;
-        private int cursor;
+        private final IntOpenHashSet dirty = new IntOpenHashSet();
 
-        Build(BlockPos centre, int radius, int height) {
+        /** The dirty set, snapshotted for this cycle so new changes queue for the next one. */
+        private final IntArrayList draining = new IntArrayList();
+
+        /** Where the current pass has got to, over the whole grid or over {@link #draining}. */
+        private int cursor;
+        private boolean fullScan;
+
+        private boolean placed;
+        private long lastFullScanAt = Long.MIN_VALUE / 4;
+        /** Long for the same reason as everything else here that is compared to a tick. */
+        private long lastWantedAt = Long.MIN_VALUE / 4;
+
+        Box(int radius, int height) {
             this.sx = radius * 2;
             this.sz = radius * 2;
             this.sy = height;
-            this.ox = centre.getX() - radius;
-            this.oz = centre.getZ() - radius;
-            this.oy = centre.getY() - height / 2;
             this.flags = new byte[this.sx * this.sy * this.sz];
-            // Solid by default: whatever is not read is not known, and unknown ground is a
-            // wall. The alternative -- assuming air -- routes hordes into ungenerated chunks.
-            java.util.Arrays.fill(this.flags, FlowSolver.SOLID);
-            this.seeds.add(centre);
+        }
+
+        boolean fits(int radius, int height) {
+            return this.sx == radius * 2 && this.sz == radius * 2 && this.sy == height;
+        }
+
+        long lastWantedAt() {
+            return this.lastWantedAt;
+        }
+
+        void markWanted(int tick) {
+            this.lastWantedAt = tick;
+        }
+
+        void beginCycle() {
+            this.seeds.clear();
+        }
+
+        void addSeed(Census.Hunted seed) {
+            this.seeds.add(seed);
+        }
+
+        /**
+         * Whether this box can serve a victim standing here, with a margin so that the seed
+         * is never right against the edge -- where the solver's skirt would swallow it.
+         */
+        boolean wouldCover(BlockPos pos) {
+            if (!this.placed) {
+                return false;
+            }
+            int margin = SkullConfig.gpuSeedMargin;
+            return pos.getX() - this.ox >= margin && pos.getX() - this.ox < this.sx - margin
+                    && pos.getZ() - this.oz >= margin && pos.getZ() - this.oz < this.sz - margin
+                    && pos.getY() - this.oy >= margin && pos.getY() - this.oy < this.sy - margin;
+        }
+
+        /**
+         * Whether this victim is still near enough to the middle for the box to be worth
+         * keeping where it is.
+         *
+         * <p>This is the hysteresis that makes a persistent box worth having. Centre the box
+         * on the victim every cycle and it moves every time they take a step, which re-reads
+         * the whole thing; let them wander to the rim instead and the coverage goes lopsided,
+         * so the mobs ahead of them fall off the field while the ones behind stay on it.
+         * Re-centring on a drift threshold costs one full re-read per {@code gpuRecentre}
+         * blocks travelled -- nothing at all while a fight stays put.
+         */
+        boolean wellCentred(BlockPos pos) {
+            if (!this.placed) {
+                return false;
+            }
+            int cx = this.ox + this.sx / 2;
+            int cy = this.oy + this.sy / 2;
+            int cz = this.oz + this.sz / 2;
+            int drift = Math.max(1, SkullConfig.gpuRecentre);
+            return Math.abs(pos.getX() - cx) <= drift
+                    && Math.abs(pos.getZ() - cz) <= drift
+                    && Math.abs(pos.getY() - cy) <= Math.min(drift, this.sy / 2 - 8);
+        }
+
+        /** Centres the box on a victim and marks all of its terrain as needing a read. */
+        void reposition(ServerLevel level, BlockPos centre, int radius, int height) {
+            this.ox = centre.getX() - radius;
+            this.oy = centre.getY() - height / 2;
+            this.oz = centre.getZ() - radius;
+            this.placed = true;
 
             this.minCx = this.ox >> 4;
             this.minCz = this.oz >> 4;
@@ -413,35 +613,100 @@ public final class SwarmFields {
             this.countCz = ((this.oz + this.sz - 1) >> 4) - this.minCz + 1;
             this.countSy = ((this.oy + this.sy - 1) >> 4) - this.minSy + 1;
             this.sectionCount = countCx * this.countCz * this.countSy;
+
+            // Solid by default: whatever is not read is not known, and unknown ground is a
+            // wall. The alternative -- assuming air -- routes hordes into ungenerated chunks.
+            java.util.Arrays.fill(this.flags, FlowSolver.SOLID);
+            this.dirty.clear();
+            this.draining.clear();
+            this.fullScan = true;
+            this.cursor = 0;
         }
 
-        boolean wouldCover(BlockPos pos, int radius) {
-            return Math.abs(pos.getX() - (this.ox + radius)) < radius - 8
-                    && Math.abs(pos.getZ() - (this.oz + radius)) < radius - 8
-                    && Math.abs(pos.getY() - (this.oy + this.sy / 2)) < this.sy / 2 - 4;
+        /** Notes a changed block, if it is inside this box. */
+        void markDirty(BlockPos pos) {
+            if (!this.placed) {
+                return;
+            }
+            int x = pos.getX() - this.ox;
+            int y = pos.getY() - this.oy;
+            int z = pos.getZ() - this.oz;
+            if (x < 0 || y < 0 || z < 0 || x >= this.sx || y >= this.sy || z >= this.sz) {
+                return;
+            }
+            // The section, not the block: the reader works a section at a time, and a section
+            // is the smallest thing it is worth going back for.
+            int scx = (pos.getX() >> 4) - this.minCx;
+            int scz = (pos.getZ() >> 4) - this.minCz;
+            int ssy = (pos.getY() >> 4) - this.minSy;
+            this.dirty.add((scx * this.countCz + scz) * this.countSy + ssy);
         }
 
-        boolean finished() {
-            return this.cursor >= this.sectionCount;
+        /**
+         * Decides, once per cycle, what this box needs to re-read before it can be solved.
+         *
+         * <p>Three answers, in rising order of cost: nothing at all, which is the usual one
+         * and is why a fight that stays in one place is free; the handful of sections
+         * somebody has built in or broken; or the whole box, which happens when it moves, and
+         * on a slow timer as a backstop for any change the hook never saw.
+         */
+        void prepareScan(int tick) {
+            if (this.fullScan
+                    || tick - this.lastFullScanAt >= SkullConfig.gpuFullRescanInterval) {
+                this.fullScan = true;
+                this.cursor = 0;
+                this.lastFullScanAt = tick;
+                this.draining.clear();
+                this.dirty.clear();
+                return;
+            }
+            this.draining.clear();
+            this.draining.addAll(this.dirty);
+            this.dirty.clear();
+            this.cursor = 0;
+        }
+
+        boolean scanned() {
+            return this.fullScan
+                    ? this.cursor >= this.sectionCount
+                    : this.cursor >= this.draining.size();
         }
 
         /** @return how many sections were actually processed, at most {@code budget}. */
-        int scan(ServerLevel level, int budget) {
+        int scan(ServerLevel level, int budget, int tick) {
             int done = 0;
-            while (done < budget && this.cursor < this.sectionCount) {
-                readSection(level, this.cursor++);
+            if (this.fullScan) {
+                while (done < budget && this.cursor < this.sectionCount) {
+                    readSectionAt(level, this.cursor++);
+                    done++;
+                }
+                if (this.cursor >= this.sectionCount) {
+                    this.fullScan = false;
+                    this.cursor = 0;
+                    this.draining.clear();
+                }
+                return done;
+            }
+            while (done < budget && this.cursor < this.draining.size()) {
+                int index = this.draining.getInt(this.cursor++);
+                if (index >= 0 && index < this.sectionCount) {
+                    readSectionAt(level, index);
+                }
                 done++;
             }
             return done;
         }
 
-        private void readSection(ServerLevel level, int at) {
+        private void readSectionAt(ServerLevel level, int at) {
             int perColumn = this.countCz * this.countSy;
             int cx = this.minCx + at / perColumn;
             int rest = at % perColumn;
             int cz = this.minCz + rest / this.countSy;
             int sy = this.minSy + rest % this.countSy;
+            readSection(level, cx, cz, sy);
+        }
 
+        private void readSection(ServerLevel level, int cx, int cz, int sy) {
             int baseX = cx << 4;
             int baseY = sy << 4;
             int baseZ = cz << 4;
@@ -455,7 +720,7 @@ public final class SwarmFields {
                 return;
             }
 
-            // Above the world is open sky, and a Climber on a tower is entitled to know it.
+            // Above the world is open sky, and a mob on a tower is entitled to know it.
             if (baseY >= level.getMaxY()) {
                 fill(fromX, toX, fromY, toY, fromZ, toZ, (byte) 0);
                 return;
@@ -494,43 +759,29 @@ public final class SwarmFields {
             }
         }
 
-        FlowField solve(int tick) {
-            int[] seedCells = seedCells();
-            if (seedCells.length == 0) {
+        /** The job this box wants solving, or null if it has no seed the solver can use. */
+        Job job(int tick) {
+            int[] cells = seedCells();
+            if (cells.length == 0) {
                 return null;
             }
-            int cells = this.sx * this.sy * this.sz;
-            float[] cost = new float[cells];
-            int[] next = new int[cells];
-            long began = System.nanoTime();
-            int passes = FlowSolver.solve(this.flags, this.sx, this.sy, this.sz,
-                    seedCells, cost, next,
-                    SkullConfig.gpuMaxDrop, SkullConfig.gpuMaxPasses,
-                    SkullConfig.fallCostPerBlock, SkullConfig.jumpCostBase,
-                    (float) SkullConfig.gpuFluidCost, (float) SkullConfig.gpuMaxJumpSpan);
-            long took = System.nanoTime() - began;
-            if (passes < 0) {
-                FAILED.incrementAndGet();
-                return null;
-            }
-            SOLVED.incrementAndGet();
-            lastSolveNanos = took;
-            lastPasses = passes;
-            return new FlowField(this.ox, this.oy, this.oz, this.sx, this.sy, this.sz,
-                    cost, next, List.copyOf(this.seeds), tick, took, passes);
+            return new Job(this.ox, this.oy, this.oz, this.sx, this.sy, this.sz,
+                    this.flags, cells, List.copyOf(this.seeds), tick);
         }
 
         /**
          * Snaps each seed to a cell a mob could actually stand on.
          *
-         * <p>A player is usually standing on one already, but not while jumping, swimming or
+         * <p>A victim is usually standing on one already, but not while jumping, swimming or
          * halfway down a ladder, and a seed in mid-air is a seed nothing can flow to -- the
          * relaxation only ever steps between standable cells. Rather than solve a field that
-         * is empty, look down for the ground the player is over.
+         * is empty, look down for the ground they are over.
          */
         private int[] seedCells() {
-            List<Integer> found = new ArrayList<>(this.seeds.size());
-            for (BlockPos seed : this.seeds) {
+            int[] found = new int[this.seeds.size()];
+            int count = 0;
+            for (Census.Hunted hunted : this.seeds) {
+                BlockPos seed = hunted.at();
                 int x = seed.getX() - this.ox;
                 int z = seed.getZ() - this.oz;
                 if (x < 1 || z < 1 || x >= this.sx - 1 || z >= this.sz - 1) {
@@ -543,16 +794,12 @@ public final class SwarmFields {
                     }
                     int cell = (y * this.sz + z) * this.sx + x;
                     if (standable(cell)) {
-                        found.add(cell);
+                        found[count++] = cell;
                         break;
                     }
                 }
             }
-            int[] out = new int[found.size()];
-            for (int i = 0; i < out.length; i++) {
-                out[i] = found.get(i);
-            }
-            return out;
+            return count == found.length ? found : java.util.Arrays.copyOf(found, count);
         }
 
         /** The same test k_mask makes on the device, for the handful of cells that need it here. */

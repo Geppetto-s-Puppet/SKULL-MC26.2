@@ -11,7 +11,6 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.goal.BreakDoorGoal;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.ItemStack;
@@ -56,7 +55,7 @@ public final class VariantApplier {
                     MobEffectInstance.INFINITE_DURATION, 0, false, false, false));
         }
 
-        if (variant.flanks()) {
+        if (variant.longReach()) {
             setBase(zombie, Attributes.ENTITY_INTERACTION_RANGE, SkullConfig.flankerInteractionRange);
         }
 
@@ -76,6 +75,15 @@ public final class VariantApplier {
         }
         SkullVariant variant = SkullVariant.of(zombie);
 
+        // Silence is a property of the breed rather than of what it is doing, so it is set
+        // here where it is reapplied on every load -- which also catches the Stalkers that
+        // were already in a world before this existed. It saves with the entity either way.
+        // Nothing else is touched: a zombie that was silenced by whoever summoned it stays
+        // that way, because only Stalkers are ever spoken to.
+        if (variant.stalks()) {
+            zombie.setSilent(SkullConfig.stalkerSilent);
+        }
+
         // Vanilla targeting is a stack of independent goals that each grab whatever they
         // were told to hate, in no particular order, and hold it for as long as it stays
         // alive. Ranked preference has to be decided in one place, so it replaces the lot;
@@ -84,10 +92,11 @@ public final class VariantApplier {
 
         zombie.getGoalSelector().removeAllGoals(goal -> goal instanceof dev.skull.goal.RetargetGoal
                 || goal instanceof dev.skull.goal.FlankerGoal
+                || goal instanceof dev.skull.goal.StalkerGoal
+                || goal instanceof dev.skull.goal.BreachGoal
                 || goal instanceof dev.skull.goal.LastSeenGoal
                 || goal instanceof dev.skull.goal.DragGoal
-                || goal instanceof dev.skull.goal.DragRetreatGoal
-                || goal instanceof BreakDoorGoal);
+                || goal instanceof dev.skull.goal.DragRetreatGoal);
 
         if (variant.flanks()) {
             // Priority 2 puts it above wandering but below the melee attack, so closing in
@@ -111,6 +120,13 @@ public final class VariantApplier {
                     new dev.skull.goal.LastSeenGoal(zombie, retarget.quarry()));
         }
 
+        if (variant.stalks()) {
+            // No flags and nothing to do with movement: it only decides whether the creature
+            // can be seen. Priority is irrelevant for a goal that never competes, so it sits
+            // at the top where it is obvious.
+            zombie.getGoalSelector().addGoal(0, new dev.skull.goal.StalkerGoal(zombie));
+        }
+
         if (variant.drags()) {
             // The line itself carries no goal flags, so it runs alongside whatever the body
             // is doing. The retreat does carry MOVE, and sits above the melee goal, so that
@@ -132,27 +148,27 @@ public final class VariantApplier {
 
     /**
      * The breed head, cursed so it can neither be taken off the zombie nor picked up from
-     * its corpse.
+     * its corpse. A Stalker takes its own off and puts it back on for the rest of its life,
+     * so the fitting lives on {@link VariantHead} where both callers can share it.
      */
     private static void equipHead(Zombie zombie, SkullVariant variant) {
-        ItemStack helmet = VariantHead.create(variant);
-        helmet.enchant(enchantment(zombie, Enchantments.BINDING_CURSE), 1);
-        helmet.enchant(enchantment(zombie, Enchantments.VANISHING_CURSE), 1);
-
-        zombie.setItemSlot(EquipmentSlot.HEAD, helmet);
-        zombie.setDropChance(EquipmentSlot.HEAD, 0.0F);
+        VariantHead.equip(zombie, variant);
     }
 
     /**
-     * Vanilla only hands out the break-door goal on Hard; SKULL zombies do it on every
-     * difficulty, so the goal is installed directly with an always-true predicate.
+     * Lets a zombie go through what is in its way.
+     *
+     * <p>Vanilla's own goal is not used at all any more. It only ever knew about wooden
+     * doors, only on Hard, and having it alongside {@link dev.skull.goal.BreachGoal} would
+     * mean two goals hammering the same door on different timers and each cancelling the
+     * other's progress overlay. One thing decides what gets broken.
      */
     private static void enableDoorBreaking(Zombie zombie) {
         if (!SkullConfig.breakDoors) {
             return;
         }
         zombie.setCanBreakDoors(false);
-        zombie.getGoalSelector().addGoal(1, new BreakDoorGoal(zombie, difficulty -> true));
+        zombie.getGoalSelector().addGoal(1, new dev.skull.goal.BreachGoal(zombie));
         if (zombie.getNavigation() instanceof GroundPathNavigation ground) {
             ground.setCanOpenDoors(false);
         }

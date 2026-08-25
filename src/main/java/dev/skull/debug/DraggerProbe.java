@@ -94,24 +94,9 @@ public final class DraggerProbe {
         }
 
         private void build(ServerLevel level) {
-            BlockPos spawn = level.getRespawnData().pos();
-            this.origin = new BlockPos(spawn.getX() + 200, Math.min(level.getMaxY() - 30,
-                    spawn.getY() + LIFT), spawn.getZ() + 200);
-            for (int cx = (this.origin.getX() - HALF) >> 4; cx <= (this.origin.getX() + HALF) >> 4; cx++) {
-                for (int cz = (this.origin.getZ() - HALF) >> 4; cz <= (this.origin.getZ() + HALF) >> 4; cz++) {
-                    level.setChunkForced(cx, cz, true);
-                }
-            }
-            for (int dx = -HALF; dx <= HALF; dx++) {
-                for (int dz = -HALF; dz <= HALF; dz++) {
-                    level.setBlockAndUpdate(this.origin.offset(dx, 0, dz),
-                            Blocks.STONE.defaultBlockState());
-                    for (int dy = 1; dy <= 4; dy++) {
-                        level.setBlockAndUpdate(this.origin.offset(dx, dy, dz),
-                                Blocks.AIR.defaultBlockState());
-                    }
-                }
-            }
+            ProbeArena.purgeOurs(level);
+            BlockPos near = level.getRespawnData().pos().offset(200, 0, 200);
+            this.origin = ProbeArena.platform(level, near, LIFT, HALF);
             SkullMod.LOG.info("[SKULL] Dragger probe arena at {}", this.origin.toShortString());
         }
 
@@ -230,9 +215,10 @@ public final class DraggerProbe {
          * something other than the victim -- usually another zombie, standing a block away.
          */
         private void hookCase(ServerLevel level) {
+            ProbeArena.clearArena(level, this.origin, HALF);
             this.caster = dragger(level, this.origin.offset(0, 1, -12));
-            this.bystander = pig(level, this.origin.offset(0, 1, -8));
-            this.victim = pig(level, this.origin.offset(0, 1, 4));
+            this.bystander = ProbeArena.bait(level, this.origin.offset(0, 1, -8), 0.0F);
+            this.victim = ProbeArena.bait(level, this.origin.offset(0, 1, 4), 0.0F);
             if (this.caster == null || this.bystander == null || this.victim == null) {
                 fail("could not set up the hookshot case");
             }
@@ -244,6 +230,14 @@ public final class DraggerProbe {
                 return;
             }
             this.caster.setTarget(this.victim);
+            if (this.caster.getTarget() == this.victim) {
+                this.sawTarget = true;
+                this.closestApproach = Math.min(this.closestApproach,
+                        Math.sqrt(this.caster.distanceToSqr(this.victim)));
+                if (this.caster.getSensing().hasLineOfSight(this.victim)) {
+                    this.sawLineOfSight = true;
+                }
+            }
             DragGoal goal = dragGoalOf(this.caster);
             if (goal == null || !goal.isDragging()) {
                 return;
@@ -261,8 +255,26 @@ public final class DraggerProbe {
                     !this.hookedBystander);
             // The negative alone would pass on a Dragger that simply never cast, so the
             // positive has to hold too or the test is worth nothing.
-            check("the hook did take the victim it was cast at", this.hookedVictim);
+            boolean caught = this.hookedVictim;
+            check("the hook did take the victim it was cast at", caught);
+            if (!caught) {
+                // Everything the cast depends on, so a failure says which of them was not met
+                // rather than leaving the whole chain to be guessed at.
+                DragGoal goal = this.caster == null ? null : dragGoalOf(this.caster);
+                SkullMod.LOG.error("[SKULL] Dragger probe:   caster alive={} tackle={} "
+                                + "target={} sawTarget={} sawLineOfSight={} closest={} line=[{}]",
+                        this.caster != null && this.caster.isAlive(),
+                        this.caster == null ? null : Dragger.tackleOf(this.caster),
+                        this.caster == null ? null : this.caster.getTarget(),
+                        this.sawTarget, this.sawLineOfSight,
+                        String.format("%.1f", this.closestApproach),
+                        goal == null ? "no goal" : goal.describe());
+            }
         }
+
+        private boolean sawTarget;
+        private boolean sawLineOfSight;
+        private double closestApproach = Double.MAX_VALUE;
 
         private static DragGoal dragGoalOf(Zombie body) {
             return body.getGoalSelector().getAvailableGoals().stream()
@@ -277,35 +289,16 @@ public final class DraggerProbe {
 
         /** A finished Dragger, squid and all, standing where it was asked to. */
         private static Zombie dragger(ServerLevel level, BlockPos at) {
-            for (int attempt = 0; attempt < 6000; attempt++) {
-                Zombie zombie = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
-                if (zombie == null) {
-                    return null;
-                }
-                if (SkullVariant.of(zombie) != SkullVariant.DRAGGER) {
-                    zombie.discard();
-                    continue;
-                }
-                zombie.snapTo(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D, 0.0F, 0.0F);
-                zombie.finalizeSpawn(level, level.getCurrentDifficultyAt(at),
-                        EntitySpawnReason.COMMAND, null);
-                level.addFreshEntity(zombie);
-                Dragger.fitTackle(zombie, level);
-                return zombie;
-            }
-            return null;
-        }
-
-        private static Pig pig(ServerLevel level, BlockPos at) {
-            Pig pig = EntityTypes.PIG.create(level, EntitySpawnReason.COMMAND);
-            if (pig == null) {
+            Zombie zombie = ProbeArena.drawBreed(level, SkullVariant.DRAGGER);
+            if (zombie == null) {
                 return null;
             }
-            pig.snapTo(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D, 0.0F, 0.0F);
-            pig.setPersistenceRequired();
-            pig.setNoAi(true);
-            level.addFreshEntity(pig);
-            return pig;
+            zombie.snapTo(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D, 0.0F, 0.0F);
+            zombie.finalizeSpawn(level, level.getCurrentDifficultyAt(at),
+                    EntitySpawnReason.COMMAND, null);
+            level.addFreshEntity(zombie);
+            Dragger.fitTackle(zombie, level);
+            return zombie;
         }
 
         private void finish(MinecraftServer server) {

@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * Injuries stop being something you walk off.
  *
- * <p>A bad landing leaves a player limping for a full day, which turns every drop into a
+ * <p>A bad landing leaves a player limping for half a day, which turns every drop into a
  * decision rather than a shortcut -- and a limp with the horde already after you is a much
  * worse outcome than the damage was. The effects are given without particles so the player
  * is not lit up for every mob in sight while they carry them.

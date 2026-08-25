@@ -86,14 +86,23 @@ public class SkullNodeEvaluator extends WalkNodeEvaluator {
 
         int[] hits = new int[8];
         double[] firstSpan = new double[8];
+        int filled = 0;
 
         for (int[] offset : JUMP_CANDIDATES) {
             if (count >= out.length) {
                 return count;
             }
+            // Every octant already has both its options, so nothing further along the list
+            // can be used. Worth checking explicitly: the candidate list is eighty entries
+            // long and this runs for every node A* expands, so the tail of it was being
+            // walked -- with an atan2 per entry -- purely to reject it.
+            if (filled == 8) {
+                return count;
+            }
             double span = Math.hypot(offset[0], offset[1]);
             if (span > maxSpan) {
-                continue;
+                // Sorted by span, so the first one that is too long means the rest are too.
+                return count;
             }
             int octant = octantOf(offset[0], offset[1]);
             if (hits[octant] >= 2) {
@@ -108,7 +117,9 @@ public class SkullNodeEvaluator extends WalkNodeEvaluator {
                 if (hits[octant] == 0) {
                     firstSpan[octant] = span;
                 }
-                hits[octant]++;
+                if (++hits[octant] == 2) {
+                    filled++;
+                }
             }
         }
         return count;

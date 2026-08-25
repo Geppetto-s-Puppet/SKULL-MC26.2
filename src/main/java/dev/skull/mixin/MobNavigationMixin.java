@@ -42,7 +42,7 @@ public abstract class MobNavigationMixin {
             return;
         }
         PathNavigation navigation = switch (variant) {
-            case CLIMBER -> new SkullClimberNavigation(zombie, level);
+            case CLIMBER, STALKER -> new SkullClimberNavigation(zombie, level);
             case FLANKER -> new SkullFlankerNavigation(zombie, level);
             default -> new SkullGroundNavigation(zombie, level);
         };

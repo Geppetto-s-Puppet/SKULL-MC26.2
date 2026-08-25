@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Makes ENTITY_INTERACTION_RANGE mean something on a Flanker.
+ * Makes ENTITY_INTERACTION_RANGE mean something on the breeds that reach further.
  *
  * <p>It reads like the obvious way to give a mob a longer reach, and it is what the
  * attribute is called, but a mob never consults it: {@code Mob.isWithinMeleeAttackRange}
@@ -57,7 +57,7 @@ public abstract class MobMeleeRangeMixin {
         if (!(self instanceof Zombie zombie) || zombie instanceof Drowned) {
             return -1.0D;
         }
-        if (!SkullVariant.of(zombie).flanks()) {
+        if (!SkullVariant.of(zombie).longReach()) {
             return -1.0D;
         }
         AttributeInstance instance = zombie.getAttribute(Attributes.ENTITY_INTERACTION_RANGE);

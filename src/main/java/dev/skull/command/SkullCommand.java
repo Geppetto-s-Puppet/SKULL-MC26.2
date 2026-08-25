@@ -34,7 +34,7 @@ public final class SkullCommand {
 
     /** Everything the mod can put in the world, zombie breeds and the rest alike. */
     private static final java.util.List<String> KINDS = java.util.List.of(
-            "runner", "climber", "flanker", "dragger", "hound", "leech");
+            "runner", "climber", "flanker", "dragger", "stalker", "hound", "leech");
 
     private SkullCommand() {
     }
@@ -57,6 +57,10 @@ public final class SkullCommand {
                                 .executes(SkullCommand::debug))
                         .then(Commands.literal("course")
                                 .executes(SkullCommand::course))
+                        .then(Commands.literal("cull")
+                                .executes(SkullCommand::cull))
+                        .then(Commands.literal("moon")
+                                .executes(SkullCommand::moon))
                         .then(Commands.literal("gpu")
                                 .executes(SkullCommand::gpuStatus)
                                 .then(Commands.argument("on", BoolArgumentType.bool())
@@ -65,12 +69,73 @@ public final class SkullCommand {
     }
 
     /**
+     * {@code /skull cull}: sends home every SKULL creature nobody can see.
+     *
+     * <p>The same sweep that runs on a timer, on demand. It exists for the world that has
+     * already been ruined -- one that ran while Hounds could not despawn at all, and is now
+     * carrying thousands of them -- where waiting for the timer to drain it as players
+     * happen to wander past is not much of an answer.
+     */
+    private static int cull(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        int before = dev.skull.hunt.Census.of(source.getLevel()).ourCount();
+        int removed = dev.skull.spawn.Turnover.cull(source.getServer());
+        source.sendSuccess(() -> Component.literal(
+                "SKULL: sent home " + removed + " creature" + (removed == 1 ? "" : "s")
+                        + " further than " + (int) SkullConfig.cullDistance
+                        + " blocks from everyone"
+                        + " (this level held about " + before + " of ours)"), true);
+        return removed;
+    }
+
+    /**
+     * {@code /skull moon}: which night of the cycle this is, and what it buys.
+     *
+     * <p>This command is not a convenience. The mod runs a four-night moon and the client
+     * draws vanilla's eight-night one, and a server-side mod cannot reach the sky -- so what
+     * is hanging over the player is not what the horde is working from, and there is no
+     * other way to find out which night it actually is.
+     */
+    private static int moon(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        ServerLevel level = source.getLevel();
+
+        source.sendSystemMessage(Component.literal(
+                "SKULL moon: " + dev.skull.spawn.Moon.describe(level)));
+        source.sendSystemMessage(Component.literal(
+                "  crowd cap here: " + dev.skull.spawn.Moon.crowdCap(level)
+                        + " of ours within " + (int) SkullConfig.localCrowdRadius
+                        + " blocks (full moon: " + SkullConfig.localCrowdCap + ")"));
+        source.sendSystemMessage(Component.literal(
+                "  ordinary horde breaks blocks: "
+                        + (dev.skull.siege.Breakables.breachingTonight(level)
+                                ? "yes, right now"
+                                : SkullConfig.breachOnlyOnFullMoon
+                                        ? "no -- only on the night of a full moon"
+                                        : "no -- breaching is switched off")));
+        source.sendSystemMessage(Component.literal(
+                "  Stalkers and Draggers: "
+                        + (SkullConfig.breachEnabled ? "any night, always" : "breaching is off")));
+        long grace = dev.skull.spawn.Grace.remaining(level);
+        if (grace > 0L) {
+            source.sendSystemMessage(Component.literal(
+                    "  opening window: nothing of ours spawns for another "
+                            + (grace / 1200L) + "m" + (grace / 20L) % 60L + "s"));
+        }
+        return 1;
+    }
+
+    /**
      * {@code /skull gpu <true|false>}: which pathfinder the mod's mobs use.
      *
-     * <p>False is not a degraded mode. It is the CPU implementation this mod was built on,
-     * still the reference the GPU one is judged against, and still what runs for anything
-     * the field declines -- close-range searches, Climbers, Flankers, mobs outside every
-     * box. Switching is immediate in both directions and nothing needs a restart: turning it
+     * <p>On is the default. False is not a broken mode and not a legacy one: it is the CPU
+     * implementation this mod was built on, it is still the reference the GPU one is judged
+     * against, and it is still what runs for everything the field declines -- close-range
+     * searches, Climbers, Flankers, Leeches, mobs outside every box, and any route an
+     * individual turns out not to be able to walk. The switch exists because a pathfinder
+     * that cannot be turned off is a pathfinder nobody can debug.
+     *
+     * <p>Switching is immediate in both directions and nothing needs a restart: turning it
      * off drops the fields, and the next path any mob asks for comes from A* again.
      */
     private static int gpuSet(CommandContext<CommandSourceStack> context, boolean on) {
@@ -87,7 +152,7 @@ public final class SkullCommand {
         }
         source.sendSuccess(() -> Component.literal(on
                 ? "SKULL pathfinding: GPU flow field on " + dev.skull.gpu.FlowSolver.device()
-                        + " (close range and specialists stay on A*)"
+                        + " (close range, Climbers, Flankers and Leeches stay on A*)"
                 : "SKULL pathfinding: CPU A*, every mob"), true);
         return 1;
     }
@@ -243,6 +308,34 @@ public final class SkullCommand {
             found++;
             source.sendSystemMessage(Component.literal(
                     "FLANKER " + distance + "m  " + stance));
+        }
+        for (Zombie zombie : level.getEntitiesOfClass(Zombie.class, box, Zombie::isAlive)) {
+            if (!SkullVariant.of(zombie).stalks()) {
+                continue;
+            }
+            String mode = zombie.getGoalSelector().getAvailableGoals().stream()
+                    .map(wrapped -> wrapped.getGoal())
+                    .filter(dev.skull.goal.StalkerGoal.class::isInstance)
+                    .map(goal -> ((dev.skull.goal.StalkerGoal) goal).describe())
+                    .findFirst()
+                    .orElse("no brain");
+            int away = (int) Math.round(zombie.position().distanceTo(source.getPosition()));
+            found++;
+            source.sendSystemMessage(Component.literal("STALKER " + away + "m  " + mode));
+        }
+        for (Zombie zombie : level.getEntitiesOfClass(Zombie.class, box, Zombie::isAlive)) {
+            if (!dev.skull.dragger.Dragger.isBody(zombie)) {
+                continue;
+            }
+            String line = zombie.getGoalSelector().getAvailableGoals().stream()
+                    .map(wrapped -> wrapped.getGoal())
+                    .filter(dev.skull.goal.DragGoal.class::isInstance)
+                    .map(goal -> ((dev.skull.goal.DragGoal) goal).describe())
+                    .findFirst()
+                    .orElse("no line");
+            int distance = (int) Math.round(zombie.position().distanceTo(source.getPosition()));
+            found++;
+            source.sendSystemMessage(Component.literal("DRAGGER " + distance + "m  " + line));
         }
         for (net.minecraft.world.entity.animal.wolf.Wolf wolf
                 : level.getEntitiesOfClass(net.minecraft.world.entity.animal.wolf.Wolf.class,

@@ -109,32 +109,18 @@ public final class FlowProbe {
 
         /** A floating slab with a wall across it and one gap in the wall. */
         private void build(ServerLevel level) {
-            BlockPos spawn = level.getRespawnData().pos();
-            this.origin = new BlockPos(spawn.getX(), Math.min(level.getMaxY() - 30,
-                    spawn.getY() + LIFT), spawn.getZ());
+            ProbeArena.purgeOurs(level);
+            this.origin = ProbeArena.platform(level, level.getRespawnData().pos(), LIFT, HALF, true);
             SkullMod.LOG.info("[SKULL] GPU probe arena at {}", this.origin.toShortString());
 
-            for (int cx = (this.origin.getX() - HALF) >> 4; cx <= (this.origin.getX() + HALF) >> 4; cx++) {
-                for (int cz = (this.origin.getZ() - HALF) >> 4; cz <= (this.origin.getZ() + HALF) >> 4; cz++) {
-                    level.setChunkForced(cx, cz, true);
-                }
-            }
-
-            for (int dx = -HALF; dx <= HALF; dx++) {
-                for (int dz = -HALF; dz <= HALF; dz++) {
-                    level.setBlockAndUpdate(this.origin.offset(dx, 0, dz), Blocks.STONE.defaultBlockState());
-                    for (int dy = 1; dy <= 3; dy++) {
-                        level.setBlockAndUpdate(this.origin.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
-                    }
-                }
-            }
             // The wall, and the single hole in it that any honest route has to use.
             this.doorway = this.origin.offset(12, 1, 0);
             for (int dx = -HALF; dx <= HALF; dx++) {
                 if (dx == 12) {
                     continue;
                 }
-                for (int dy = 1; dy <= 2; dy++) {
+                // Full height, so the only way across is through and not over.
+                for (int dy = 1; dy <= ProbeArena.HEADROOM; dy++) {
                     level.setBlockAndUpdate(this.origin.offset(dx, dy, 0),
                             Blocks.STONE.defaultBlockState());
                 }
@@ -142,27 +128,18 @@ public final class FlowProbe {
         }
 
         private void populate(ServerLevel level) {
-            this.quarry = EntityTypes.PIG.create(level, EntitySpawnReason.COMMAND);
-            // A Runner specifically. Breed comes from the UUID, so an ordinary zombie is a
-            // one-in-several chance of being a Climber or a Flanker -- and those two are
-            // deliberately kept off the field, which would make this probe fail at random
-            // and for the right reason, which is the worst kind of flake.
-            this.hunter = drawRunner(level);
+            ProbeArena.clearArena(level, this.origin, HALF);
+            BlockPos pigAt = this.origin.offset(-20, 1, -20);
+            BlockPos zombieAt = this.origin.offset(-20, 1, 20);
+            this.quarry = ProbeArena.bait(level, pigAt, 0.0F);
+            // A Runner specifically: Climbers and Flankers are deliberately kept off the
+            // field, so an unnamed breed would fail this probe one run in three, for the
+            // right reason, which is the worst kind of flake.
+            this.hunter = ProbeArena.drawBreed(level, SkullVariant.RUNNER);
             if (this.quarry == null || this.hunter == null) {
                 fail("could not create the probe entities");
                 return;
             }
-            BlockPos pigAt = this.origin.offset(-20, 1, -20);
-            BlockPos zombieAt = this.origin.offset(-20, 1, 20);
-            this.quarry.snapTo(pigAt.getX() + 0.5D, pigAt.getY(), pigAt.getZ() + 0.5D, 0.0F, 0.0F);
-            this.quarry.setPersistenceRequired();
-            // Emphatically not invulnerable. Mob.getTarget() runs its answer through
-            // canAttack, canAttack asks canBeSeenAsEnemy, and that is false for anything
-            // invulnerable -- so an invulnerable pig is a pig no zombie can be said to be
-            // hunting, the field has nothing to seed on, and the failure looks like the field
-            // system being broken rather than the bait being wrong.
-            this.quarry.setNoAi(true);
-            level.addFreshEntity(this.quarry);
 
             this.hunter.snapTo(zombieAt.getX() + 0.5D, zombieAt.getY(), zombieAt.getZ() + 0.5D, 0.0F, 0.0F);
             // Finalised so the breed's attributes are real. Follow range in particular:
@@ -205,23 +182,63 @@ public final class FlowProbe {
                     + field.passes() + " passes in "
                     + String.format("%.2f", field.solveNanos() / 1.0e6) + " ms");
 
-            int atPig = field.cell(this.quarry.blockPosition().getX(),
-                    this.quarry.blockPosition().getY(), this.quarry.blockPosition().getZ());
-            check("the quarry's own cell is a seed", field.cost(atPig) <= 0.5F);
+            BlockPos pigAt = this.quarry.blockPosition();
+            BlockPos zombieAt = this.hunter.blockPosition();
 
-            int atZombie = field.start(this.hunter.blockPosition().getX(),
-                    this.hunter.blockPosition().getY(), this.hunter.blockPosition().getZ(), 3);
-            check("the zombie's cell has a route", field.reached(atZombie));
-            if (field.reached(atZombie)) {
-                pass("  cost from the zombie: " + String.format("%.1f", field.cost(atZombie))
-                        + " (straight line is " + Math.round(this.hunter.distanceTo(this.quarry))
-                        + ", and the wall makes it longer)");
+            for (FlowField.Gait gait : FlowField.Gait.ALL) {
+                int atPig = field.cell(pigAt.getX(), pigAt.getY(), pigAt.getZ());
+                check(gait + ": the quarry own cell is a seed", field.cost(gait, atPig) <= 0.5F);
+
+                int atZombie = field.start(gait, zombieAt.getX(), zombieAt.getY(),
+                        zombieAt.getZ(), 3);
+                check(gait + ": the zombie cell has a route", field.reached(gait, atZombie));
+                if (field.reached(gait, atZombie)) {
+                    pass("  cost from the zombie: "
+                            + String.format("%.1f", field.cost(gait, atZombie))
+                            + " (straight line is "
+                            + Math.round(this.hunter.distanceTo(this.quarry))
+                            + ", and the wall makes it longer)");
+                }
+
+                // Somewhere on the zombie side of the wall, well away from the direct line,
+                // to show the field is a field and not just the one route. Taken relative to
+                // the arena but clamped into the box, since the box follows the victim and
+                // need not contain the whole arena.
+                int awayX = Math.max(this.origin.getX() - 20,
+                        Math.min(this.origin.getX() + 20, zombieAt.getX() - 12));
+                int awayZ = Math.max(zombieAt.getZ() - 4, this.origin.getZ() + 4);
+                int behind = field.start(gait, awayX, this.origin.getY() + 1, awayZ, 3);
+                check(gait + ": open ground away from the direct line is reachable too",
+                        field.reached(gait, behind));
+                if (!field.reached(gait, behind)) {
+                    SkullMod.LOG.error("[SKULL] GPU probe:   tested {},{},{} against box centred {}",
+                            awayX, this.origin.getY() + 1, awayZ, field.centre().toShortString());
+                }
             }
 
-            // The far side of the wall from the pig, in a corner the doorway does not face.
-            int behind = field.start(this.origin.getX() - 20, this.origin.getY() + 1,
-                    this.origin.getZ() + 24, 3);
-            check("ground behind the wall is reachable too", field.reached(behind));
+            // The invariant that makes two gaits safe to have: leaping can only ever add
+            // routes. If a cell the walkers can reach is unreachable to the leapers, the
+            // jump edges have taken something away rather than added to it, and some Runner
+            // somewhere has quietly lost a route it used to have.
+            int shortfall = 0;
+            double worse = 0.0D;
+            for (int cell = 0; cell < field.cells(); cell++) {
+                if (!field.reached(FlowField.Gait.WALK, cell)) {
+                    continue;
+                }
+                if (!field.reached(FlowField.Gait.LEAP, cell)) {
+                    shortfall++;
+                } else {
+                    worse = Math.max(worse, field.cost(FlowField.Gait.LEAP, cell)
+                            - field.cost(FlowField.Gait.WALK, cell));
+                }
+            }
+            check("leaping reaches everything walking reaches", shortfall == 0);
+            check("and never by a longer route", worse < 0.01D);
+            if (shortfall != 0 || worse >= 0.01D) {
+                SkullMod.LOG.error("[SKULL] GPU probe:   {} cells lost, worst cost regression {}",
+                        shortfall, worse);
+            }
         }
 
         /** Is a real navigation request being answered out of the field? */
@@ -281,24 +298,6 @@ public final class FlowProbe {
                 }
             }
             return -1;
-        }
-
-        /**
-         * A zombie of a breed the field will actually serve, finalised so that the variant's
-         * attributes -- follow range above all -- are the ones it would really have.
-         */
-        private static Zombie drawRunner(ServerLevel level) {
-            for (int attempt = 0; attempt < 4000; attempt++) {
-                Zombie zombie = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
-                if (zombie == null) {
-                    return null;
-                }
-                if (SkullVariant.of(zombie) == SkullVariant.RUNNER) {
-                    return zombie;
-                }
-                zombie.discard();
-            }
-            return null;
         }
 
         private void finish(MinecraftServer server) {

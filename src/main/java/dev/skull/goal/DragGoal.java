@@ -83,9 +83,24 @@ public class DragGoal extends Goal {
     private Vec3 markWas;
     private int markId = Integer.MIN_VALUE;
 
+    /** Casts made, hooks landed and lines lost, for the debug command and the probe. */
+    private int casts;
+    private int hits;
+    private int misses;
+
     /** Whether a line is out and holding. */
     public boolean isDragging() {
         return this.prey != null;
+    }
+
+    /** What this Dragger is doing with its line, in one line. */
+    public String describe() {
+        String state = this.prey != null ? "reeling " + this.prey.getName().getString()
+                : this.hookAt != null ? "hook in flight (" + this.flightTicks + "t)"
+                : this.cooldown > 0 ? "reloading (" + this.cooldown + "t)"
+                : "ready";
+        return state + "  casts=" + this.casts + " hits=" + this.hits
+                + " misses=" + this.misses;
     }
 
     public LivingEntity prey() {
@@ -162,6 +177,7 @@ public class DragGoal extends Goal {
         Vec3 from = rodTip(tackle);
         Vec3 aim = leadShot(from, target);
         this.castAt = target;
+        this.casts++;
         this.hookAt = from;
         this.hookVelocity = aim.subtract(from).normalize().scale(SkullConfig.dragHookSpeed);
         this.flightTicks = 0;
@@ -267,6 +283,7 @@ public class DragGoal extends Goal {
             return;
         }
         this.prey = hooked;
+        this.hits++;
         this.castAt = null;
         this.hookAt = null;
         this.hookVelocity = null;
@@ -276,6 +293,7 @@ public class DragGoal extends Goal {
     }
 
     private void missed(ServerLevel level) {
+        this.misses++;
         this.hookAt = null;
         this.hookVelocity = null;
         // The claim was taken out on whoever the cast was aimed at, which by now is not

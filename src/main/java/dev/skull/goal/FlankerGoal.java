@@ -107,6 +107,9 @@ public class FlankerGoal extends Goal {
             return;
         }
         HuntBlackboard board = HuntBlackboard.of(player);
+        // The board only surveys, and only tracks the pressure bearing, while something is
+        // actually scheming about this player. Saying so is how it knows.
+        board.noticeFlanker();
         this.stanceTicks++;
         this.patience++;
         if (this.repostCooldown > 0) {
@@ -127,13 +130,26 @@ public class FlankerGoal extends Goal {
         }
     }
 
+    /**
+     * Takes a post off the victim's shared shortlist.
+     *
+     * <p>This used to survey the terrain itself, which meant six hundred columns of block
+     * reads and a few hundred raycasts, per Flanker, every time one wanted a new spot -- and
+     * every Flanker hunting the same player was computing the identical numbers. The survey
+     * now happens once per victim on the blackboard; what is left here is the part that
+     * genuinely differs between Flankers, which is how far away it is and whether somebody
+     * else called it first.
+     */
     private void choosePost(ServerPlayer player, HuntBlackboard board) {
         if (!(this.mob.level() instanceof ServerLevel level)) {
             return;
         }
-        PostScout.Post chosen = PostScout.choose(level, this.mob, board);
+        PostScout.Post chosen = PostScout.pick(board.posts(), this.mob, board);
         this.repostCooldown = SkullConfig.flankerRepostTicks;
         if (chosen == null) {
+            // Nothing on the board yet -- either it has never been surveyed or the last one
+            // found nothing. Ask for a fresh survey and shadow until it arrives.
+            board.invalidatePosts();
             this.post = null;
             return;
         }
@@ -188,7 +204,7 @@ public class FlankerGoal extends Goal {
             return;
         }
         boolean seen = PostScout.visible(level, board.eyePosition(), board.look(),
-                this.mob.getEyePosition(), this.mob);
+                this.mob.getEyePosition(), player);
         if (seen && this.stanceTicks > SkullConfig.flankerShadowGrace) {
             setStance(Stance.APPROACH);
             this.repostCooldown = 0;

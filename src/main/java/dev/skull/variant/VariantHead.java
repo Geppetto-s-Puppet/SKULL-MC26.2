@@ -5,12 +5,19 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.ResolvableProfile;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
 
 import java.util.EnumMap;
 import java.util.List;
@@ -40,6 +47,10 @@ public final class VariantHead {
             "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUv"
             + "NDM5MTExNmE1ZDA1OTJmMGNkZGM2ZjM5ZjQ2MWEwZDExYzQ5Yzc5NDAwZDEwNDlhNWUyZTllNmM0NzdkMGY0NiJ9fX0=";
 
+    private static final String STALKER_TEXTURE =
+            "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUv"
+            + "NmE4ZTA0MzlmNmNlNjRhY2MxNTMzZmYwODIzOTFjZmJiNzFjMjJkM2ZmNjI0YmU2OWQzMDRlMTE3YTE1ODAwOCJ9fX0=";
+
     /**
      * GameProfile is a record whose properties() view is immutable, so the texture has to
      * go in through the constructor rather than being put in afterwards.
@@ -47,6 +58,32 @@ public final class VariantHead {
     private static final Map<SkullVariant, GameProfile> PROFILES = buildProfiles();
 
     private VariantHead() {
+    }
+
+    /**
+     * Puts the breed head on, cursed so it can neither be taken off the zombie nor picked up
+     * from its corpse.
+     *
+     * <p>Here rather than in the applier because a Stalker takes its head off and puts it
+     * back on for the rest of its life, and the two places that do that have to agree
+     * exactly -- a head refitted without the curses would be a head the player could farm.
+     */
+    public static void equip(Zombie zombie, SkullVariant variant) {
+        ItemStack helmet = create(variant);
+        helmet.enchant(enchantment(zombie, Enchantments.BINDING_CURSE), 1);
+        helmet.enchant(enchantment(zombie, Enchantments.VANISHING_CURSE), 1);
+        zombie.setItemSlot(EquipmentSlot.HEAD, helmet);
+        zombie.setDropChance(EquipmentSlot.HEAD, 0.0F);
+    }
+
+    /** Takes it off again, for a Stalker slipping back into the dark. */
+    public static void unequip(Zombie zombie) {
+        zombie.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+        zombie.setDropChance(EquipmentSlot.HEAD, 0.0F);
+    }
+
+    private static Holder<Enchantment> enchantment(Zombie zombie, ResourceKey<Enchantment> key) {
+        return zombie.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key);
     }
 
     public static ItemStack create(SkullVariant variant) {
@@ -72,6 +109,7 @@ public final class VariantHead {
     private static String displayName(SkullVariant variant) {
         return switch (variant) {
             case CLIMBER -> "Zombie";
+            case STALKER -> "Monster Sheep (zombie)";
             case DRAGGER -> "Mutant Squid";
             case FLANKER -> "Zombie Steve";
             default -> "Zombie Alex";
@@ -81,6 +119,7 @@ public final class VariantHead {
     private static String headId(SkullVariant variant) {
         return switch (variant) {
             case CLIMBER -> "124944";
+            case STALKER -> "123203";
             case DRAGGER -> "119734";
             case FLANKER -> "71554";
             default -> "32065";
@@ -97,6 +136,8 @@ public final class VariantHead {
                 UUID.fromString("5ce4a1b8-3f2d-4a71-9c0e-119734abcdef"), "MutantSquid", DRAGGER_TEXTURE));
         profiles.put(SkullVariant.FLANKER, profile(
                 UUID.fromString("5ce4a1b8-3f2d-4a71-9c0e-71554aabcdef"), "ZombieSteve", FLANKER_TEXTURE));
+        profiles.put(SkullVariant.STALKER, profile(
+                UUID.fromString("5ce4a1b8-3f2d-4a71-9c0e-123203abcdef"), "MonsterSheep", STALKER_TEXTURE));
         return profiles;
     }
 

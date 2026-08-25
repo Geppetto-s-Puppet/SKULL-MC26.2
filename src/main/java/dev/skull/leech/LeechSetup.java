@@ -89,7 +89,11 @@ public final class LeechSetup {
         leech.setItemSlot(EquipmentSlot.HEAD, head());
         leech.setDropChance(EquipmentSlot.HEAD, 0.0F);
         leech.setSearchingForLand(false);
-        leech.setPersistenceRequired();
+        // Deliberately NOT persistence-required. It was, so that a Leech converted from a
+        // fish could not evaporate the moment the player looked away -- and the price was
+        // that no Leech ever left, anywhere, for the life of the world. A drowned already
+        // despawns on the monster rules like everything else of ours; letting it is what
+        // keeps the population turning over instead of only ever growing.
 
         RandomSource random = leech.getRandom();
 

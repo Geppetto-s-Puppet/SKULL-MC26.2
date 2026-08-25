@@ -1,23 +1,48 @@
 package dev.skull.gpu;
 
+import dev.skull.hunt.Census;
 import net.minecraft.core.BlockPos;
 
 import java.util.List;
 
 /**
- * One solved flow field: for every cell in a box, what it costs to reach the nearest seed
+ * One solved flow field: for every cell in a box, what it costs to reach the nearest victim
  * and which cell to step to next.
  *
  * <p>Immutable once published, which is what makes it safe to hand to every mob in the box
  * at once. The solver builds a new one and swaps it in; nothing reads a field that is still
  * being written.
  *
- * <p>The whole point of the shape is in {@link #next(int)}. A route is not searched for, it
- * is read: chase the pointer from wherever the mob is standing and the path falls out in as
+ * <p>The whole point of the shape is in {@link #next}. A route is not searched for, it is
+ * read: chase the pointer from wherever the mob is standing and the path falls out in as
  * many array lookups as it has steps. Two zombies cost twice as many lookups as one; two
  * hundred cost two hundred times as many lookups, and no more solving at all.
+ *
+ * <p>Two of them are solved over the same terrain, because the mod's creatures do not all
+ * move the same way. A field that hands out four-block jumps is wrong for a Hound, which
+ * cannot make one; a field that refuses them is wrong for a Runner, which was built to. One
+ * field for either answer costs a second relaxation pass on a device that was idle anyway,
+ * and it is the difference between a route a mob can follow and a route it stands in front
+ * of. See {@link Gait}.
  */
 public final class FlowField {
+
+    /**
+     * How a creature gets about, and therefore which solution it reads.
+     *
+     * <p>Only two, deliberately. The spread inside each is handled by checking the individual
+     * against the steps it is actually offered -- see {@code GpuPath} -- because the
+     * alternative is a field per zombie, which is the per-agent search this whole design
+     * exists to stop doing.
+     */
+    public enum Gait {
+        /** Walks, steps up one, drops. Hounds, Leeches, Draggers, anything vanilla-footed. */
+        WALK,
+        /** All of that, plus the gap jumps a Runner is built for. */
+        LEAP;
+
+        public static final Gait[] ALL = values();
+    }
 
     private final int originX;
     private final int originY;
@@ -26,18 +51,19 @@ public final class FlowField {
     private final int sy;
     private final int sz;
 
-    private final float[] cost;
-    private final int[] next;
+    /** Indexed by {@link Gait#ordinal()}. */
+    private final float[][] cost;
+    private final int[][] next;
 
-    /** What the field was solved towards, in world coordinates. */
-    private final List<BlockPos> seeds;
+    /** What the field was solved towards: the victims themselves, not just their cells. */
+    private final List<Census.Hunted> seeds;
 
     private final int builtAtTick;
     private final long solveNanos;
     private final int passes;
 
     FlowField(int originX, int originY, int originZ, int sx, int sy, int sz,
-              float[] cost, int[] next, List<BlockPos> seeds,
+              float[][] cost, int[][] next, List<Census.Hunted> seeds,
               int builtAtTick, long solveNanos, int passes) {
         this.originX = originX;
         this.originY = originY;
@@ -53,7 +79,7 @@ public final class FlowField {
         this.passes = passes;
     }
 
-    public List<BlockPos> seeds() {
+    public List<Census.Hunted> seeds() {
         return this.seeds;
     }
 
@@ -70,7 +96,7 @@ public final class FlowField {
     }
 
     public int cells() {
-        return this.cost.length;
+        return this.cost[0].length;
     }
 
     public BlockPos centre() {
@@ -94,17 +120,17 @@ public final class FlowField {
         return (y * this.sz + z) * this.sx + x;
     }
 
-    public float cost(int cell) {
-        return cell < 0 ? FlowSolver.UNREACHABLE : this.cost[cell];
+    public float cost(Gait gait, int cell) {
+        return cell < 0 ? FlowSolver.UNREACHABLE : this.cost[gait.ordinal()][cell];
     }
 
-    public boolean reached(int cell) {
-        return cell >= 0 && this.cost[cell] < FlowSolver.UNREACHABLE;
+    public boolean reached(Gait gait, int cell) {
+        return cell >= 0 && this.cost[gait.ordinal()][cell] < FlowSolver.UNREACHABLE;
     }
 
     /** @return the cell to step to from here, or -1 at a seed or in unreached ground. */
-    public int next(int cell) {
-        return cell < 0 ? -1 : this.next[cell];
+    public int next(Gait gait, int cell) {
+        return cell < 0 ? -1 : this.next[gait.ordinal()][cell];
     }
 
     public int worldX(int cell) {
@@ -129,15 +155,15 @@ public final class FlowField {
      *
      * @return a reached cell, or -1 if there is genuinely no route from around here.
      */
-    public int start(int wx, int wy, int wz, int reach) {
+    public int start(Gait gait, int wx, int wy, int wz, int reach) {
         for (int dy = 0; dy <= reach; dy++) {
             int down = cell(wx, wy - dy, wz);
-            if (reached(down)) {
+            if (reached(gait, down)) {
                 return down;
             }
             if (dy > 0) {
                 int up = cell(wx, wy + dy, wz);
-                if (reached(up)) {
+                if (reached(gait, up)) {
                     return up;
                 }
             }
@@ -151,7 +177,7 @@ public final class FlowField {
                 }
                 for (int dy = 0; dy <= 1; dy++) {
                     int beside = cell(wx + dx, wy - dy, wz + dz);
-                    if (reached(beside)) {
+                    if (reached(gait, beside)) {
                         return beside;
                     }
                 }

@@ -1,15 +1,15 @@
 package dev.skull.goal;
 
 import dev.skull.SkullConfig;
+import dev.skull.hunt.Census;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.animal.wolf.Wolf;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.Comparator;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 
@@ -201,14 +201,38 @@ public class HoundPackGoal extends Goal {
         return Math.floorMod(index + (int) Math.floorMod(mixed, size), size);
     }
 
-    /** Only the pack it can see. A Hound two valleys away is not part of this hunt. */
+    /**
+     * The pack, which is everything hunting the same victim from close enough to be part of
+     * the same hunt.
+     *
+     * <p>This was a box sweep and a sort, per Hound, every tick. A pack of ten therefore did
+     * ten sweeps and ten sorts a tick, each of which walked every entity in a forty-eight
+     * block box -- which, in a pack, is mostly the pack. Ten animals cost a hundred lookups
+     * to agree on an ordering that all ten computed identically.
+     *
+     * <p>The census groups them once, for the whole level, already sorted. What is left here
+     * is the one genuinely per-Hound question: which of them are near enough to me. That is
+     * a distance test over a list that is usually single figures.
+     */
     private List<Wolf> pack() {
-        AABB box = this.mob.getBoundingBox().inflate(SkullConfig.houndPackAwareness);
-        List<Wolf> nearby = this.mob.level().getEntitiesOfClass(Wolf.class, box,
-                other -> other.isAlive() && !other.isTame()
-                        && other.getTarget() == this.mob.getTarget());
-        nearby.sort(Comparator.comparingInt(Wolf::getId));
-        return nearby;
+        LivingEntity prey = this.mob.getTarget();
+        if (!(this.mob.level() instanceof ServerLevel level) || prey == null) {
+            return List.of();
+        }
+        List<Wolf> hunting = Census.of(level).packFor(prey);
+        if (hunting.size() <= 1) {
+            return hunting;
+        }
+        double awareness = SkullConfig.houndPackAwareness * SkullConfig.houndPackAwareness;
+        List<Wolf> near = new ArrayList<>(hunting.size());
+        for (Wolf other : hunting) {
+            // Already in the order the census sorted them into, so the slots still agree
+            // across the pack without anyone sorting anything.
+            if (other.isAlive() && this.mob.distanceToSqr(other) <= awareness) {
+                near.add(other);
+            }
+        }
+        return near;
     }
 
     private Vec3 preyTravel(LivingEntity prey) {

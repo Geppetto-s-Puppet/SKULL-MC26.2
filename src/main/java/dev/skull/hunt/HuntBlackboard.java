@@ -43,6 +43,19 @@ public final class HuntBlackboard {
     private final Map<Long, UUID> claims = new HashMap<>();
     private final Map<Long, Integer> claimExpiry = new HashMap<>();
 
+    /**
+     * The shortlist of places worth waiting, surveyed once for this victim rather than once
+     * per Flanker. See {@link PostScout}.
+     */
+    private List<PostScout.Post> posts = List.of();
+
+    /**
+     * When it was last surveyed. A long, because as an int seeded to the minimum the first
+     * subtraction overflows negative and the survey then never runs at all -- silently, with
+     * every Flanker falling back to having no post.
+     */
+    private long surveyedAt = Long.MIN_VALUE / 4;
+
     private Vec3 position = Vec3.ZERO;
     private Vec3 eyePosition = Vec3.ZERO;
     private Vec3 look = new Vec3(0.0D, 0.0D, 1.0D);
@@ -64,15 +77,80 @@ public final class HuntBlackboard {
     }
 
     public static void tickAll(MinecraftServer server) {
+        long now = server.getTickCount();
+        // At most one survey anywhere per pass. A survey is the single most expensive thing
+        // this mod does on the server thread, and four players coming due together would put
+        // four of them in one tick; spreading them costs a few seconds of freshness on a
+        // number that is already a hundred ticks old.
+        boolean surveyed = false;
         for (ServerLevel level : server.getAllLevels()) {
             for (ServerPlayer player : level.players()) {
-                of(player).update(level, player);
+                HuntBlackboard board = of(player);
+                board.update(level, player);
+                if (!surveyed && board.wanted() && board.surveyDue(now)) {
+                    board.survey(level, now);
+                    surveyed = true;
+                }
             }
         }
         BOARDS.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) == null);
     }
 
+    private boolean surveyDue(long now) {
+        return now - this.surveyedAt >= SkullConfig.postSurveyInterval;
+    }
+
+    /**
+     * Whether anything is scheming about this player at all.
+     *
+     * <p>Flankers are the rarest breed in the mod by more than an order of magnitude, so on
+     * most boards, most of the time, this is what stops the survey -- and the pressure
+     * sweep it depends on -- from running at all. Nobody pays for the clever behaviour on a
+     * night when nothing clever turned up.
+     */
+    private boolean wanted() {
+        return this.flankersInterested > 0;
+    }
+
+    /**
+     * Flankers announce themselves rather than being counted. They are rare, they already
+     * ask for a post on their own timer, and sweeping the level to find them would cost more
+     * than the survey it was meant to avoid.
+     */
+    public void noticeFlanker() {
+        this.flankersInterested = SkullConfig.postSurveyInterval * 2;
+    }
+
+    private int flankersInterested;
+
+    private void survey(ServerLevel level, long now) {
+        this.surveyedAt = now;
+        this.posts = PostScout.survey(level, this);
+    }
+
+    /** The shortlist as it stands, possibly empty if nothing has been surveyed yet. */
+    public List<PostScout.Post> posts() {
+        return this.posts;
+    }
+
+    /** Forces a fresh survey on the next pass, for when a Flanker needs one now. */
+    public void invalidatePosts() {
+        this.surveyedAt = Long.MIN_VALUE / 4;
+    }
+
+    /**
+     * The entity a sight test should ignore, which is the player whose eyes it is: excluding
+     * the Flanker instead let it see through itself, and needing a Flanker at all was part of
+     * why this was per-Flanker work in the first place.
+     */
+    public net.minecraft.world.entity.Entity viewer(ServerLevel level) {
+        return level.getPlayerByUUID(this.playerId);
+    }
+
     private void update(ServerLevel level, ServerPlayer player) {
+        if (this.flankersInterested > 0) {
+            this.flankersInterested -= SkullConfig.blackboardInterval;
+        }
         this.position = player.position();
         this.eyePosition = player.getEyePosition();
         this.look = player.getLookAngle();
@@ -94,7 +172,12 @@ public final class HuntBlackboard {
         this.revisits.replaceAll((key, value) -> value * SkullConfig.revisitDecay);
         this.revisits.values().removeIf(value -> value < 0.05F);
 
-        updatePressure(level, player);
+        // Only the survey reads the pressure bearing, and only a Flanker reads the survey.
+        // Without this gate every player paid for a sixty-four block sweep of the horde,
+        // several times a second, to compute a number nothing was going to look at.
+        if (wanted()) {
+            updatePressure(level, player);
+        }
         expireClaims();
     }
 

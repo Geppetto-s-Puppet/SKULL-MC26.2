@@ -59,6 +59,27 @@ public enum SkullVariant {
             20.0D, 20.0D,                   // health, in half-hearts: a flat 10 hearts
             SpeedBase.VANILLA_ZOMBIE, 1.0D, 1.0D,
             1.0D                            // half a heart a hit
+    ),
+
+    /**
+     * Climbs exactly as a Climber does, and spends almost all of its life invisible.
+     *
+     * <p>Everything about how it moves is the Climber's -- the same walls, the same
+     * ceilings, the same indifference to a drop -- because the point of a Stalker is not a
+     * new way of getting to you. It is that it was already there. It shows itself for two
+     * reasons only: something has hurt it, or it is close enough to reach you, and by then
+     * the decision about where to stand has already been made.
+     *
+     * <p>Rarer than a Dragger by half, which makes it the rarest thing in the mod. Meeting
+     * one should be an event, and being killed by something that was never visible until
+     * the moment it hit you should be memorable rather than routine.
+     */
+    STALKER(
+            0.035D,                         // half the Dragger's share, and the rarest breed
+            48.0D, 96.0D,                   // a Climber's reach, because it hunts like one
+            20.0D, 20.0D,                   // health, in half-hearts: a flat 10 hearts
+            SpeedBase.VANILLA_ZOMBIE, 1.1D, 1.1D,
+            2.0D                            // a whole heart a hit
     );
 
     /** What a variant's speed fraction is measured against. */
@@ -128,11 +149,48 @@ public enum SkullVariant {
         return fraction * this.speedBase.attribute();
     }
 
+    /**
+     * Walls, ceilings and drops: the whole Climber movement package.
+     *
+     * <p>A Stalker is included deliberately and completely. Everything that asks this
+     * question -- the navigation, the fall nerve, the climbing physics, whether the flow
+     * field should decline the mob -- wants the same answer for both, because they get
+     * about in exactly the same way. What separates them is when they can be seen.
+     */
     public boolean climbs() {
-        return this == CLIMBER;
+        return this == CLIMBER || this == STALKER;
     }
 
     public boolean flanks() {
+        return this == FLANKER;
+    }
+
+    public boolean stalks() {
+        return this == STALKER;
+    }
+
+    /**
+     * Not bound by the moon: this breed takes walls apart on any night it likes.
+     *
+     * <p>The full moon rule is about the <em>ordinary</em> horde -- the Runners and Climbers
+     * that make up nine spawns in ten. Holding those back is what makes a wall mean
+     * something on the other three nights. The named ones are the exception on purpose: a
+     * creature rare enough that meeting it is an event does not become less of one for
+     * arriving on the wrong night, and being dug out of a sealed room by something you never
+     * saw is the whole of what a Stalker is for. It is also where the next special breed
+     * goes: put it in here and it is exempt, leave it out and it keeps to the calendar.
+     */
+    public boolean breachesAnyNight() {
+        return this == STALKER || this == DRAGGER;
+    }
+
+    /**
+     * Reaches further than arms should. Kept separate from {@link #flanks()} even though only
+     * the Flanker has it: reach and the ambush brain are two different ideas that happen to
+     * have arrived on the same breed, and the Stalker briefly had the first without the
+     * second before it turned out to be quite dangerous enough without.
+     */
+    public boolean longReach() {
         return this == FLANKER;
     }
 

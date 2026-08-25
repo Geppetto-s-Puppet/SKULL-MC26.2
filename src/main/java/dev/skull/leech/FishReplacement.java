@@ -34,7 +34,9 @@ public final class FishReplacement {
         if (!(entity instanceof Salmon) && !(entity instanceof Cod)) {
             return false;
         }
-        if (!wanted(entity, level)) {
+        // The removal is a permanent rule and goes on applying through the opening window;
+        // it is only the Leech that is held back, because a Leech is a thing that hunts.
+        if (!wanted(entity, level) || dev.skull.spawn.Grace.active(level)) {
             if (SkullConfig.removeVanillaFish) {
                 entity.discard();
             }
