@@ -31,3 +31,18 @@ bin/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# --- Logs, crash dumps and profiles -----------------------------------------
+*.log
+hs_err_pid*
+replay_pid*
+*.hprof
+*.jfr
+
+# --- Local settings ---------------------------------------------------------
+.env
+.claude/
+
+# --- Archives ---------------------------------------------------------------
+*.7z
+*.zip
