@@ -81,10 +81,11 @@ public final class FlowProbe {
                 populate(level);
                 return;
             }
-            if (this.tick < 6 || this.hunter == null || this.checked) {
-                if (this.checked && this.tick > this.checkedAt + 20) {
-                    finish(server);
-                }
+            if (this.tick < 6 || this.hunter == null) {
+                return;
+            }
+            if (this.checked) {
+                breeds(server, level);
                 return;
             }
             // Zombies re-decide who they are chasing constantly and a no-AI pig is not a
@@ -103,6 +104,160 @@ public final class FlowProbe {
             this.checkedAt = this.tick;
             checkField(level);
             checkRoute(level);
+            populateBreeds(level);
+        }
+
+        // --- the breeds with a way of moving of their own -------------------------------
+
+        private final java.util.List<Zombie> waiting = new java.util.ArrayList<>();
+        private final java.util.List<Pig> victims = new java.util.ArrayList<>();
+        private final java.util.List<FlowField.Gait> gaits = new java.util.ArrayList<>();
+        private final java.util.List<BlockPos> posts = new java.util.ArrayList<>();
+        private int since;
+        private int gapZ;
+        private boolean pool;
+
+        /** Same start, same victim, same wall: what differs is only how each of them moves. */
+        private void populateBreeds(ServerLevel level) {
+            BlockPos at = this.origin.offset(-20, 1, 20);
+            this.since = this.tick;
+            station(level, ProbeArena.drawBreed(level, SkullVariant.CLIMBER), at,
+                    this.quarry, FlowField.Gait.CLIMB);
+            station(level, ProbeArena.drawBreed(level, SkullVariant.STALKER), at.offset(2, 0, 0),
+                    this.quarry, FlowField.Gait.CLIMB);
+            station(level, ProbeArena.drawBreed(level, SkullVariant.FLANKER), at.offset(4, 0, 0),
+                    this.quarry, FlowField.Gait.STEALTH);
+        }
+
+        /** A tank split by a wall with one hole in it, a pig at one end and a Leech at the other. */
+        private void populatePool(ServerLevel level) {
+            this.pool = true;
+            for (Zombie zombie : this.waiting) {
+                zombie.discard();
+            }
+            this.waiting.clear();
+            this.victims.clear();
+            this.gaits.clear();
+            this.posts.clear();
+            this.hunter.discard();
+            this.quarry.discard();
+            this.gapZ = this.origin.getZ() + 12;
+            for (int dx = -26; dx <= 2; dx++) {
+                for (int dz = 5; dz <= 13; dz++) {
+                    boolean edge = dx == -26 || dx == 2 || dz == 5 || dz == 13;
+                    boolean divide = dx == -12 && dz != 12;
+                    for (int dy = 1; dy <= 4; dy++) {
+                        level.setBlockAndUpdate(this.origin.offset(dx, dy, dz),
+                                (edge || divide ? Blocks.STONE : dy == 4 ? Blocks.AIR : Blocks.WATER)
+                                        .defaultBlockState());
+                    }
+                }
+            }
+            this.since = this.tick;
+            Pig bather = ProbeArena.bait(level, this.origin.offset(-24, 2, 7), 0.0F);
+            net.minecraft.world.entity.monster.zombie.Drowned leech =
+                    EntityTypes.DROWNED.create(level, EntitySpawnReason.COMMAND);
+            if (leech != null) {
+                dev.skull.leech.LeechSetup.applyStats(leech);
+            }
+            station(level, leech, this.origin.offset(0, 2, 7), bather, FlowField.Gait.SWIM);
+        }
+
+        private void station(ServerLevel level, Zombie zombie, BlockPos at, Pig victim,
+                             FlowField.Gait gait) {
+            if (zombie == null || victim == null) {
+                fail("could not create a creature for " + gait);
+                return;
+            }
+            zombie.snapTo(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D, 0.0F, 0.0F);
+            if (gait != FlowField.Gait.SWIM) {
+                zombie.finalizeSpawn(level, level.getCurrentDifficultyAt(at),
+                        EntitySpawnReason.COMMAND, null);
+            }
+            zombie.setPersistenceRequired();
+            zombie.setInvulnerable(true);
+            level.addFreshEntity(zombie);
+            zombie.setTarget(victim);
+            this.waiting.add(zombie);
+            this.victims.add(victim);
+            this.gaits.add(gait);
+            this.posts.add(at);
+        }
+
+        private void breeds(MinecraftServer server, ServerLevel level) {
+            boolean ready = this.tick > this.since + 10;
+            for (int i = 0; i < this.waiting.size(); i++) {
+                Zombie zombie = this.waiting.get(i);
+                BlockPos at = this.posts.get(i);
+                // Held where it was put: the question is what route it is given, and it would
+                // otherwise set off along one before the field had been solved.
+                zombie.snapTo(at.getX() + 0.5D, zombie.getY(), at.getZ() + 0.5D, 0.0F, 0.0F);
+                zombie.setTarget(this.victims.get(i));
+                zombie.getNavigation().createPath(this.victims.get(i), 0);
+                FlowField field = SwarmFields.fieldFor(level, zombie.blockPosition());
+                ready &= field != null && field.solved(this.gaits.get(i))
+                        && field.builtAtTick() > this.since + 2
+                        && SwarmFields.solvedFor(field, this.victims.get(i));
+            }
+            if (!ready && this.tick < this.since + PATIENCE) {
+                return;
+            }
+            check("every breed here has a field of its own", ready);
+            for (int i = 0; i < this.waiting.size(); i++) {
+                checkBreed(this.waiting.get(i), this.victims.get(i), this.gaits.get(i));
+            }
+            if (this.pool) {
+                finish(server);
+            } else {
+                populatePool(level);
+            }
+        }
+
+        private void checkBreed(Zombie zombie, Pig victim, FlowField.Gait gait) {
+            String who = gait == FlowField.Gait.SWIM ? "LEECH" : SkullVariant.of(zombie).toString();
+            long before = servedCount();
+            Path path = zombie.getNavigation().createPath(victim, 0);
+            check(who + ": the route came out of the field", servedCount() == before + 1);
+            SkullConfig.gpu = false;
+            Path cpu = zombie.getNavigation().createPath(victim, 0);
+            SkullConfig.gpu = true;
+            if (path == null) {
+                fail(who + ": no route");
+                return;
+            }
+            pass(who + ": " + path.getNodeCount() + " nodes, A* gives "
+                    + (cpu == null ? "none" : cpu.getNodeCount() + (cpu.canReach() ? "" : " (falls short)")));
+            check(who + ": it arrives", path.canReach());
+
+            int floor = this.origin.getY() + 1;
+            int highest = floor;
+            boolean otherwise = false;
+            boolean dry = false;
+            boolean broken = false;
+            for (int i = 0; i < path.getNodeCount(); i++) {
+                Node node = path.getNode(i);
+                highest = Math.max(highest, node.y);
+                BlockPos at = new BlockPos(node.x, node.y, node.z);
+                otherwise |= gait == FlowField.Gait.SWIM
+                        ? node.x == this.origin.getX() - 12 && node.z != this.gapZ
+                        : node.z == this.origin.getZ() && node.x != this.doorway.getX();
+                dry |= !zombie.level().getBlockState(at).is(Blocks.WATER);
+                if (i > 0) {
+                    Node last = path.getNode(i - 1);
+                    broken |= Math.abs(node.x - last.x) > 1 || Math.abs(node.z - last.z) > 1
+                            || node.y - last.y > 1;
+                }
+            }
+            check(who + ": every step is next to the one before", !broken);
+            switch (gait) {
+                case CLIMB -> check(who + ": goes over the wall rather than round it",
+                        otherwise && highest > floor + ProbeArena.HEADROOM - 1);
+                case SWIM -> {
+                    check(who + ": stays in the water", !dry);
+                    check(who + ": uses the hole in the divide", !otherwise);
+                }
+                default -> check(who + ": crosses at the doorway", !otherwise);
+            }
         }
 
         private int checkedAt;
@@ -132,9 +287,10 @@ public final class FlowProbe {
             BlockPos pigAt = this.origin.offset(-20, 1, -20);
             BlockPos zombieAt = this.origin.offset(-20, 1, 20);
             this.quarry = ProbeArena.bait(level, pigAt, 0.0F);
-            // A Runner specifically: Climbers and Flankers are deliberately kept off the
-            // field, so an unnamed breed would fail this probe one run in three, for the
-            // right reason, which is the worst kind of flake.
+            // A Runner specifically: a Climber would go over the wall and a Flanker has a
+            // field of its own, so an unnamed breed would fail this probe one run in three,
+            // for the right reason, which is the worst kind of flake. They get their turn
+            // afterwards.
             this.hunter = ProbeArena.drawBreed(level, SkullVariant.RUNNER);
             if (this.quarry == null || this.hunter == null) {
                 fail("could not create the probe entities");
@@ -185,7 +341,8 @@ public final class FlowProbe {
             BlockPos pigAt = this.quarry.blockPosition();
             BlockPos zombieAt = this.hunter.blockPosition();
 
-            for (FlowField.Gait gait : FlowField.Gait.ALL) {
+            for (FlowField.Gait gait : new FlowField.Gait[]{
+                    FlowField.Gait.WALK, FlowField.Gait.LEAP}) {
                 int atPig = field.cell(pigAt.getX(), pigAt.getY(), pigAt.getZ());
                 check(gait + ": the quarry own cell is a seed", field.cost(gait, atPig) <= 0.5F);
 

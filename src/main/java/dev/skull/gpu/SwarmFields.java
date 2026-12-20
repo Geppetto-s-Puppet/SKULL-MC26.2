@@ -4,12 +4,14 @@ import dev.skull.SkullConfig;
 import dev.skull.SkullMod;
 import dev.skull.debug.Timings;
 import dev.skull.hunt.Census;
+import dev.skull.hunt.HuntBlackboard;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
@@ -19,6 +21,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -78,6 +81,16 @@ public final class SwarmFields {
     private int scanCursor;
 
     private Future<List<FlowField>> pending;
+
+    /**
+     * When each way of moving was last asked for here, indexed by gait. What decides whether
+     * it is worth solving: a Climber that has not turned up should cost nothing.
+     */
+    private final long[] askedAt = new long[FlowField.Gait.ALL.length];
+
+    {
+        java.util.Arrays.fill(this.askedAt, Long.MIN_VALUE / 4);
+    }
 
     /**
      * When the last cycle began. A long, and that is not fussiness: as an int seeded to
@@ -314,7 +327,7 @@ public final class SwarmFields {
         // until the solve has been collected.
         List<Job> jobs = new ArrayList<>(ready.size());
         for (Box box : ready) {
-            Job job = box.job(tick);
+            Job job = box.job(tick, this.askedAt);
             if (job != null) {
                 jobs.add(job);
             }
@@ -349,7 +362,8 @@ public final class SwarmFields {
 
     /** Everything one solve needs, detached from the box so the worker touches nothing live. */
     private record Job(int ox, int oy, int oz, int sx, int sy, int sz,
-                       byte[] flags, int[] seedCells, List<Census.Hunted> seeds, int tick) {
+                       byte[] flags, int[][] seedCells, float[] watchers,
+                       List<Census.Hunted> seeds, int tick) {
     }
 
     private static List<FlowField> solveAll(List<Job> jobs) {
@@ -364,12 +378,11 @@ public final class SwarmFields {
     }
 
     /**
-     * Solves both gaits over one box.
+     * Solves every gait wanted over one box.
      *
-     * <p>Two passes rather than one because the creatures do not all move the same way, and a
-     * single field would have to be wrong for one of them. The terrain upload and the
-     * walkability derivation are the same work either way; what is paid twice is the
-     * relaxation, on a device that had nothing else to do.
+     * <p>One solve each rather than one for all of them, because the creatures do not all
+     * move the same way and a single field would have to be wrong for most of them. Only the
+     * ones something has lately asked for: the Leeches may be nowhere near.
      */
     private static FlowField solve(Job job) {
         int cells = job.sx() * job.sy() * job.sz();
@@ -379,17 +392,14 @@ public final class SwarmFields {
         int passes = 0;
 
         for (FlowField.Gait gait : FlowField.Gait.ALL) {
+            int[] seeds = job.seedCells()[gait.ordinal()];
+            if (seeds.length == 0) {
+                continue;
+            }
             float[] gaitCost = new float[cells];
             int[] gaitNext = new int[cells];
-            // A span of zero switches the jump edges off entirely, which is what makes the
-            // walking solution a walking solution.
-            float jumpSpan = gait == FlowField.Gait.LEAP
-                    ? (float) SkullConfig.gpuMaxJumpSpan : 0.0F;
-            int took = FlowSolver.solve(job.flags(), job.sx(), job.sy(), job.sz(),
-                    job.seedCells(), gaitCost, gaitNext,
-                    SkullConfig.gpuMaxDrop, SkullConfig.gpuMaxPasses,
-                    SkullConfig.fallCostPerBlock, SkullConfig.jumpCostBase,
-                    (float) SkullConfig.gpuFluidCost, jumpSpan);
+            int took = FlowSolver.solve(gait, job.flags(), job.sx(), job.sy(), job.sz(),
+                    seeds, job.watchers(), gaitCost, gaitNext);
             if (took < 0) {
                 FAILED.incrementAndGet();
                 return null;
@@ -408,6 +418,17 @@ public final class SwarmFields {
     }
 
     // --- reading -------------------------------------------------------------------
+
+    /**
+     * Notes that something here moves this way, so that the next field is solved for it. The
+     * first to ask is told there is no answer yet and searches for itself, once.
+     */
+    static void ask(ServerLevel level, FlowField.Gait gait) {
+        SwarmFields state = BY_LEVEL.get(level.dimension());
+        if (state != null) {
+            state.askedAt[gait.ordinal()] = level.getServer().getTickCount();
+        }
+    }
 
     /**
      * @return the field covering this position whose seeds are nearest, or null if the mob
@@ -474,7 +495,7 @@ public final class SwarmFields {
         return List.of(
                 "fields " + fields + " covering " + cells + " cells"
                         + "  (" + SkullConfig.gpuFieldRadius * 2 + "x" + SkullConfig.gpuFieldHeight
-                        + "x" + SkullConfig.gpuFieldRadius * 2 + " each, both gaits)",
+                        + "x" + SkullConfig.gpuFieldRadius * 2 + " each, per gait)",
                 "solves " + SOLVED.get() + "  routes served " + FlowRouting.served()
                         + "  declined as unwalkable " + FlowRouting.declined()
                         + "  failures " + FAILED.get(),
@@ -760,24 +781,64 @@ public final class SwarmFields {
         }
 
         /** The job this box wants solving, or null if it has no seed the solver can use. */
-        Job job(int tick) {
-            int[] cells = seedCells();
-            if (cells.length == 0) {
+        Job job(int tick, long[] askedAt) {
+            int[] none = new int[0];
+            int[] onFoot = seedCells(false);
+            int[] afloat = none;
+            int[][] cells = new int[FlowField.Gait.ALL.length][];
+            boolean any = false;
+            for (FlowField.Gait gait : FlowField.Gait.ALL) {
+                boolean wanted = gait.always()
+                        || tick - askedAt[gait.ordinal()] <= SkullConfig.gpuGaitKeepTicks;
+                if (gait == FlowField.Gait.SWIM && wanted) {
+                    afloat = seedCells(true);
+                }
+                cells[gait.ordinal()] = !wanted ? none
+                        : gait == FlowField.Gait.SWIM ? afloat : onFoot;
+                any |= cells[gait.ordinal()].length > 0;
+            }
+            if (!any) {
                 return null;
             }
             return new Job(this.ox, this.oy, this.oz, this.sx, this.sy, this.sz,
-                    this.flags, cells, List.copyOf(this.seeds), tick);
+                    this.flags, cells, watchers(), List.copyOf(this.seeds), tick);
         }
 
         /**
-         * Snaps each seed to a cell a mob could actually stand on.
+         * The eyes a Flanker would rather not be in front of: everybody being hunted in this
+         * box. Read here, on the server thread, and from the same board its own search reads.
+         */
+        private float[] watchers() {
+            float[] found = new float[this.seeds.size() * 6];
+            int count = 0;
+            for (Census.Hunted hunted : this.seeds) {
+                HuntBlackboard board = hunted.entity() instanceof ServerPlayer player
+                        ? HuntBlackboard.existing(player.getUUID()) : null;
+                if (board == null || board.look().lengthSqr() <= 1.0E-4D) {
+                    continue;
+                }
+                Vec3 eye = board.eyePosition();
+                Vec3 look = board.look();
+                found[count++] = (float) (eye.x - this.ox);
+                found[count++] = (float) (eye.y - this.oy);
+                found[count++] = (float) (eye.z - this.oz);
+                found[count++] = (float) look.x;
+                found[count++] = (float) look.y;
+                found[count++] = (float) look.z;
+            }
+            return java.util.Arrays.copyOf(found, count);
+        }
+
+        /**
+         * Snaps each seed to a cell the mobs coming for it could actually be in: somewhere to
+         * stand, or for the ones that swim, the water the victim is in or floating on.
          *
          * <p>A victim is usually standing on one already, but not while jumping, swimming or
          * halfway down a ladder, and a seed in mid-air is a seed nothing can flow to -- the
-         * relaxation only ever steps between standable cells. Rather than solve a field that
-         * is empty, look down for the ground they are over.
+         * relaxation only ever steps between cells that exist. Rather than solve a field that
+         * is empty, look down for what they are over.
          */
-        private int[] seedCells() {
+        private int[] seedCells(boolean afloat) {
             int[] found = new int[this.seeds.size()];
             int count = 0;
             for (Census.Hunted hunted : this.seeds) {
@@ -793,7 +854,7 @@ public final class SwarmFields {
                         continue;
                     }
                     int cell = (y * this.sz + z) * this.sx + x;
-                    if (standable(cell)) {
+                    if (afloat ? this.flags[cell] == FlowSolver.FLUID : standable(cell)) {
                         found[count++] = cell;
                         break;
                     }

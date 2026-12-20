@@ -992,11 +992,13 @@ public final class SkullConfig {
     public static volatile int gpuMaxPathNodes = 160;
 
     /**
-     * Sends Climbers and Flankers through the field as well. Off by default: the field is a
-     * ground graph with one cost function, and those two breeds exist because they do not
-     * use one.
+     * Sends Climbers, Stalkers, Flankers and Leeches through fields of their own, solved for
+     * the way each of them moves. Off puts those breeds, and only those, back on A*.
      */
-    public static volatile boolean gpuIncludeSpecialists = false;
+    public static volatile boolean gpuIncludeSpecialists = true;
+
+    /** Ticks a breed's field goes on being solved after the last of that breed asked for one. */
+    public static volatile int gpuGaitKeepTicks = 200;
 
     /** Ticks of unbroken pursuit after which the focus bonus is fully applied. */
     public static volatile int focusFullTicks = 600;

@@ -70,10 +70,10 @@ public final class GpuPath {
         boolean arrived = false;
         while (nodes.size() < limit) {
             Node node = new Node(field.worldX(cell), field.worldY(cell), field.worldZ(cell));
-            // Everything the field emits is somewhere the mob can stand -- the kernel does
-            // not relax any other kind of cell -- so there is no malus to apply and no other
-            // type to report. Cost lives in the field, not in the node.
-            node.type = PathType.WALKABLE;
+            // Everything the field emits is somewhere this kind of mob can be -- the kernel
+            // does not relax any other kind of cell -- so there is no malus to apply. A wall
+            // is reported as walkable because that is how the climbing search reports it. Cost lives in the field, not in the node.
+            node.type = gait == FlowField.Gait.SWIM ? PathType.WATER : PathType.WALKABLE;
             node.costMalus = 0.0F;
             nodes.add(node);
 
@@ -85,7 +85,7 @@ public final class GpuPath {
             if (step < 0) {
                 break;
             }
-            if (!canMake(field, cell, step, maxDrop, skill)) {
+            if (!canMake(field, gait, cell, step, maxDrop, skill)) {
                 return null;
             }
             cell = step;
@@ -106,7 +106,12 @@ public final class GpuPath {
      * disagreeing in the permissive direction hands out routes that end in a mob hopping at
      * a wall, and disagreeing in the strict direction takes away routes that used to work.
      */
-    private static boolean canMake(FlowField field, int from, int to, int maxDrop, JumpSkill skill) {
+    private static boolean canMake(FlowField field, FlowField.Gait gait, int from, int to,
+                                   int maxDrop, JumpSkill skill) {
+        if (gait == FlowField.Gait.SWIM) {
+            // Every stroke is one cell, and one Leech swims exactly as well as another.
+            return true;
+        }
         int dy = field.worldY(to) - field.worldY(from);
         // Drops are nerve and spare health, and the field was solved for the most any
         // creature would accept, so this is where the timid ones are held back.

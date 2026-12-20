@@ -18,30 +18,46 @@ import java.util.List;
  * many array lookups as it has steps. Two zombies cost twice as many lookups as one; two
  * hundred cost two hundred times as many lookups, and no more solving at all.
  *
- * <p>Two of them are solved over the same terrain, because the mod's creatures do not all
+ * <p>Several of them are solved over the same terrain, because the mod's creatures do not all
  * move the same way. A field that hands out four-block jumps is wrong for a Hound, which
- * cannot make one; a field that refuses them is wrong for a Runner, which was built to. One
- * field for either answer costs a second relaxation pass on a device that was idle anyway,
- * and it is the difference between a route a mob can follow and a route it stands in front
- * of. See {@link Gait}.
+ * cannot make one; a field that refuses them is wrong for a Runner, which was built to; and
+ * neither has heard of a ceiling. One more answer costs one more solve on a device that was
+ * idle anyway, and it is the difference between a route a mob can follow and a route it
+ * stands in front of. See {@link Gait}.
  */
 public final class FlowField {
 
     /**
      * How a creature gets about, and therefore which solution it reads.
      *
-     * <p>Only two, deliberately. The spread inside each is handled by checking the individual
-     * against the steps it is actually offered -- see {@code GpuPath} -- because the
-     * alternative is a field per zombie, which is the per-agent search this whole design
-     * exists to stop doing.
+     * <p>One per way of moving, not one per creature. The spread inside each is handled by
+     * checking the individual against the steps it is actually offered -- see {@code GpuPath}
+     * -- because the alternative is a field per zombie, which is the per-agent search this
+     * whole design exists to stop doing.
+     *
+     * <p>The order is the kernel's: {@code GAIT_*} in native/skull_flow.cu.
      */
     public enum Gait {
-        /** Walks, steps up one, drops. Hounds, Leeches, Draggers, anything vanilla-footed. */
+        /** Walks, steps up one, drops. Hounds, Draggers, anything vanilla-footed. */
         WALK,
         /** All of that, plus the gap jumps a Runner is built for. */
-        LEAP;
+        LEAP,
+        /** Walks, and treats a wall or the underside of a roof as more floor. Climbers, Stalkers. */
+        CLIMB,
+        /** Walks, and pays extra for anywhere the quarry can see. Flankers. */
+        STEALTH,
+        /** Water and nothing else. Leeches. */
+        SWIM;
 
         public static final Gait[] ALL = values();
+
+        /**
+         * Whether this one is solved every time rather than only while something is asking.
+         * Those two are what a horde is made of; the rest are breeds that may not be about.
+         */
+        boolean always() {
+            return this == WALK || this == LEAP;
+        }
     }
 
     private final int originX;
@@ -51,7 +67,7 @@ public final class FlowField {
     private final int sy;
     private final int sz;
 
-    /** Indexed by {@link Gait#ordinal()}. */
+    /** Indexed by {@link Gait#ordinal()}, and null for a gait this field was not solved for. */
     private final float[][] cost;
     private final int[][] next;
 
@@ -96,7 +112,7 @@ public final class FlowField {
     }
 
     public int cells() {
-        return this.cost[0].length;
+        return this.sx * this.sy * this.sz;
     }
 
     public BlockPos centre() {
@@ -120,17 +136,22 @@ public final class FlowField {
         return (y * this.sz + z) * this.sx + x;
     }
 
+    /** Whether this field has an answer for this way of moving at all. */
+    public boolean solved(Gait gait) {
+        return this.cost[gait.ordinal()] != null;
+    }
+
     public float cost(Gait gait, int cell) {
-        return cell < 0 ? FlowSolver.UNREACHABLE : this.cost[gait.ordinal()][cell];
+        return cell < 0 || !solved(gait) ? FlowSolver.UNREACHABLE : this.cost[gait.ordinal()][cell];
     }
 
     public boolean reached(Gait gait, int cell) {
-        return cell >= 0 && this.cost[gait.ordinal()][cell] < FlowSolver.UNREACHABLE;
+        return cost(gait, cell) < FlowSolver.UNREACHABLE;
     }
 
     /** @return the cell to step to from here, or -1 at a seed or in unreached ground. */
     public int next(Gait gait, int cell) {
-        return cell < 0 ? -1 : this.next[gait.ordinal()][cell];
+        return cell < 0 || !solved(gait) ? -1 : this.next[gait.ordinal()][cell];
     }
 
     public int worldX(int cell) {

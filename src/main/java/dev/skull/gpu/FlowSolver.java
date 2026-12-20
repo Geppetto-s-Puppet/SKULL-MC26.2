@@ -1,5 +1,6 @@
 package dev.skull.gpu;
 
+import dev.skull.SkullConfig;
 import dev.skull.SkullMod;
 
 import java.lang.foreign.Arena;
@@ -44,8 +45,8 @@ public final class FlowSolver {
      * nothing more.
      *
      * <p>That distinction matters more than it looks. {@link #ready()} is asked on the server
-     * thread every tick, and a solve holds the lock for the better part of twenty
-     * milliseconds. If the two shared a lock, the tick would block on the device for exactly
+     * thread every tick, and a solve holds the lock for as long as the device takes.
+     * If the two shared a lock, the tick would block on the device for exactly
      * as long as the solve took -- which is precisely the cost the whole off-thread
      * arrangement exists to avoid, arriving through the one door nobody thinks to look at.
      */
@@ -64,8 +65,11 @@ public final class FlowSolver {
     private static MemorySegment costBuffer;
     private static MemorySegment nextBuffer;
     private static MemorySegment seedBuffer;
+    private static MemorySegment watcherBuffer;
+    private static MemorySegment ruleBuffer;
     private static long cellCapacity;
     private static long seedCapacity;
+    private static long watcherCapacity;
 
     private FlowSolver() {
     }
@@ -124,22 +128,21 @@ public final class FlowSolver {
                 FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS,
                         ValueLayout.JAVA_INT));
         solveHandle = linker.downcallHandle(
-                lookup.findOrThrow("skull_flow_solve"),
+                lookup.findOrThrow("skull_flow_solve_gait"),
                 FunctionDescriptor.of(ValueLayout.JAVA_INT,
                         ValueLayout.ADDRESS,      // flags
                         ValueLayout.JAVA_INT,     // sx
                         ValueLayout.JAVA_INT,     // sy
                         ValueLayout.JAVA_INT,     // sz
+                        ValueLayout.JAVA_INT,     // gait
                         ValueLayout.ADDRESS,      // seeds
                         ValueLayout.JAVA_INT,     // seedCount
+                        ValueLayout.ADDRESS,      // watchers
+                        ValueLayout.JAVA_INT,     // watcherCount
+                        ValueLayout.ADDRESS,      // rules
+                        ValueLayout.JAVA_INT,     // ruleCount
                         ValueLayout.ADDRESS,      // cost out
-                        ValueLayout.ADDRESS,      // next out
-                        ValueLayout.JAVA_INT,     // maxDrop
-                        ValueLayout.JAVA_INT,     // maxIters
-                        ValueLayout.JAVA_FLOAT,   // fallCost
-                        ValueLayout.JAVA_FLOAT,   // jumpCost
-                        ValueLayout.JAVA_FLOAT,   // fluidCost
-                        ValueLayout.JAVA_FLOAT)); // maxJumpSpan
+                        ValueLayout.ADDRESS));    // next out
 
         int code = (int) init.invokeExact();
         if (code != 0) {
@@ -198,31 +201,65 @@ public final class FlowSolver {
     }
 
     /**
+     * What a creature that moves this way can do and what each thing costs it, in the order
+     * of the RULE_* defines in native/skull_flow.cu.
+     *
+     * <p>Read from the config on every solve, so that tuning a price takes effect on the next
+     * field, as it does on the next search when the CPU is answering.
+     */
+    static float[] rules(FlowField.Gait gait) {
+        return new float[]{
+                // A Climber takes no harm from a fall, and the search it would otherwise run
+                // knows that too.
+                gait == FlowField.Gait.CLIMB
+                        ? SkullConfig.climberMaxFallDistance : SkullConfig.gpuMaxDrop,
+                SkullConfig.gpuMaxPasses,
+                SkullConfig.fallCostPerBlock,
+                SkullConfig.jumpCostBase,
+                (float) SkullConfig.gpuFluidCost,
+                (float) SkullConfig.gpuMaxJumpSpan,
+                (float) SkullConfig.climbCostPerBlock,
+                (float) SkullConfig.ceilingCostPerBlock,
+                (float) SkullConfig.clingDropCost,
+                SkullConfig.climberFallImmunity ? SkullConfig.clingDropHeight : 0.0F,
+                SkullConfig.climberCeilingCrawl ? 1.0F : 0.0F,
+                (float) SkullConfig.flankerViewCost,
+                (float) SkullConfig.viewConeCosine,
+                (float) SkullConfig.playerSightRange,
+        };
+    }
+
+    /**
      * Solves one field, in place, on whatever thread calls this.
      *
-     * <p>Called from the solver thread and never from the server thread: a solve is tens of
-     * milliseconds, which is several ticks, and blocking the tick on the GPU would trade a
-     * pathfinding win for a TPS loss.
+     * <p>Called from the solver thread and never from the server thread: a solve waits on
+     * the device, and blocking the tick on the GPU would trade a pathfinding win for a TPS
+     * loss.
      *
+     * @param watchers who a {@link FlowField.Gait#STEALTH} field hides from, six floats each:
+     *                 eye, then unit gaze, in box coordinates. Ignored by every other gait.
      * @return the number of relaxation passes taken, or a negative error code.
      */
-    public static synchronized int solve(byte[] flags, int sx, int sy, int sz,
-                                         int[] seeds, float[] cost, int[] next,
-                                         int maxDrop, int maxIters,
-                                         float fallCost, float jumpCost,
-                                         float fluidCost, float maxJumpSpan) {
+    public static synchronized int solve(FlowField.Gait gait, byte[] flags,
+                                         int sx, int sy, int sz,
+                                         int[] seeds, float[] watchers,
+                                         float[] cost, int[] next) {
         if (!ready()) {
             return -5;
         }
         long cells = (long) sx * sy * sz;
-        reserve(cells, seeds.length);
+        float[] rules = rules(gait);
+        reserve(cells, seeds.length, watchers.length, rules.length);
         try {
             MemorySegment.copy(flags, 0, flagsBuffer, ValueLayout.JAVA_BYTE, 0, flags.length);
             MemorySegment.copy(seeds, 0, seedBuffer, ValueLayout.JAVA_INT, 0, seeds.length);
+            MemorySegment.copy(watchers, 0, watcherBuffer, ValueLayout.JAVA_FLOAT, 0,
+                    watchers.length);
+            MemorySegment.copy(rules, 0, ruleBuffer, ValueLayout.JAVA_FLOAT, 0, rules.length);
             int passes = (int) solveHandle.invokeExact(
-                    flagsBuffer, sx, sy, sz, seedBuffer, seeds.length,
-                    costBuffer, nextBuffer, maxDrop, maxIters,
-                    fallCost, jumpCost, fluidCost, maxJumpSpan);
+                    flagsBuffer, sx, sy, sz, gait.ordinal(), seedBuffer, seeds.length,
+                    watcherBuffer, watchers.length / 6, ruleBuffer, rules.length,
+                    costBuffer, nextBuffer);
             if (passes < 0) {
                 return passes;
             }
@@ -237,7 +274,7 @@ public final class FlowSolver {
         }
     }
 
-    private static void reserve(long cells, int seeds) {
+    private static void reserve(long cells, int seeds, int watchers, int rules) {
         if (cells > cellCapacity) {
             flagsBuffer = arena.allocate(cells);
             costBuffer = arena.allocate(cells * Float.BYTES);
@@ -247,6 +284,13 @@ public final class FlowSolver {
         if (seeds > seedCapacity) {
             seedBuffer = arena.allocate((long) seeds * Integer.BYTES);
             seedCapacity = seeds;
+        }
+        if (watcherBuffer == null || watchers > watcherCapacity) {
+            watcherCapacity = Math.max(watchers, 6);
+            watcherBuffer = arena.allocate(watcherCapacity * Float.BYTES);
+        }
+        if (ruleBuffer == null) {
+            ruleBuffer = arena.allocate((long) rules * Float.BYTES);
         }
     }
 }

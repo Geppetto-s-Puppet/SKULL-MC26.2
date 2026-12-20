@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * <p>Not every search should. The field is a chase field -- it is solved towards whatever is
  * being hunted and nothing else -- so a mob heading for a chest, a post or a patch of water
- * is asking a question the field cannot answer, and gets the CPU. Four more cases stay on
+ * is asking a question the field cannot answer, and gets the CPU. Two more cases stay on
  * the CPU on purpose:
  *
  * <ul>
@@ -28,18 +28,16 @@ import java.util.concurrent.atomic.AtomicLong;
  *       long time when the player is dodging round a pillar. The GPU wins the long searches,
  *       which are the expensive ones and the ones a horde is mostly doing; the CPU keeps the
  *       short ones, which are the accurate ones.</li>
- *   <li><b>Climbers and Flankers.</b> A Climber navigates a graph with walls and ceilings in
- *       it, and a Flanker deliberately wants a different cost function -- cells the player
- *       can see are expensive to it and free to everything else. Feeding either of them the
- *       ground field would quietly delete the behaviour they exist for.</li>
- *   <li><b>Leeches.</b> A Drowned navigates in three dimensions through water. A ground
- *       field has no notion of swimming at all, so handing one to a Leech in a lake is not a
- *       worse route, it is a wrong one.</li>
  *   <li><b>Anything the individual cannot walk.</b> Handled a step later, in
  *       {@link GpuPath}, which checks every step of the route against the creature about to
  *       take it and refuses the whole thing rather than hand out a route that ends at a
  *       ledge.</li>
  * </ul>
+ *
+ * <p>No breed is on that list. Climbers, Flankers and Leeches were, because there was only a
+ * ground field and handing one of those to a creature that uses walls, or hides, or swims,
+ * would have quietly deleted the behaviour it exists for. Each now reads a field solved for
+ * the way it moves -- see {@link FlowField.Gait}.
  */
 public final class FlowRouting {
 
@@ -53,7 +51,7 @@ public final class FlowRouting {
      */
     public enum Outcome {
         SERVED,
-        /** A breed that keeps its own search: Climber, Flanker, Leech. */
+        /** A breed told to keep its own search, with {@code gpuIncludeSpecialists} off. */
         WRONG_BREED,
         /** Nothing to chase, so nothing the chase field can answer. */
         NO_QUARRY,
@@ -123,8 +121,9 @@ public final class FlowRouting {
             goal = candidate;
         }
 
+        SwarmFields.ask(level, gait);
         FlowField field = SwarmFields.fieldFor(level, at);
-        if (field == null || goal == null) {
+        if (field == null || goal == null || !field.solved(gait)) {
             return tally(Outcome.NO_FIELD, null);
         }
         if (!SwarmFields.solvedFor(field, quarry)) {
@@ -164,22 +163,29 @@ public final class FlowRouting {
      * never been able to take, and the mob would stand at the edge failing to cross it.
      */
     private static FlowField.Gait gaitOf(Mob mob) {
-        if (mob instanceof Drowned) {
-            return null;
-        }
         if (!(mob instanceof Zombie zombie)) {
             // A Hound. Vanilla-footed, walks and drops, does not clear gaps.
             return FlowField.Gait.WALK;
         }
-        SkullVariant variant = SkullVariant.of(zombie);
-        if (!SkullConfig.gpuIncludeSpecialists && (variant.climbs() || variant.flanks())) {
-            return null;
+        FlowField.Gait gait = gaitOf(zombie);
+        return gait.always() || SkullConfig.gpuIncludeSpecialists ? gait : null;
+    }
+
+    private static FlowField.Gait gaitOf(Zombie zombie) {
+        if (zombie instanceof Drowned) {
+            return FlowField.Gait.SWIM;
         }
-        // The Runner is the only breed that carries jump edges on the CPU: a Climber goes up
-        // rather than across and explicitly does not clear gaps, a Dragger keeps vanilla
-        // navigation so that the body stays ordinary, and a Flanker has neither. The field
-        // has to make exactly the same promise, or a mob is handed a gap it has never been
-        // able to cross and stands at the edge of it.
+        SkullVariant variant = SkullVariant.of(zombie);
+        if (variant.climbs()) {
+            return SkullConfig.climberWallClimb ? FlowField.Gait.CLIMB : FlowField.Gait.WALK;
+        }
+        if (variant.flanks()) {
+            return FlowField.Gait.STEALTH;
+        }
+        // The Runner is the only breed that carries jump edges on the CPU; a Dragger keeps
+        // vanilla navigation so that the body stays ordinary. The field has to make exactly
+        // the same promise, or a mob is handed a gap it has never been able to cross and
+        // stands at the edge of it.
         return variant == SkullVariant.RUNNER && SkullConfig.jumpEdges
                 ? FlowField.Gait.LEAP
                 : FlowField.Gait.WALK;

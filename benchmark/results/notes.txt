@@ -1,0 +1,1035 @@
+===== 100 =====
+mobs=100 sites=4 settle=100 window=300 pairs=5 drowse=false breed=natural mix heapMax=4024MB cpus=16 java=25.0.3+9-LTS minVisitedNodes=1500
+population RUNNER=70 CLIMBER=26 FLANKER=4 DRAGGER=0 STALKER=0
+window 0 cpu alive=100 hunting=93 bait=4 gcMs=0 vanillaAvgMs=10.50
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 80  routes served 0  declined as unwalkable 0  failures 0
+  last solve 30.62 ms in 352 passes, last scan slice 0.01 ms, 2592 sections read in total
+  routing:
+  census       0.007 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.009 ms/tick
+window 1 gpu alive=100 hunting=94 bait=4 gcMs=17 vanillaAvgMs=2.86
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 160  routes served 2305  declined as unwalkable 1  failures 0
+  last solve 49.79 ms in 352 passes, last scan slice 0.01 ms, 5184 sections read in total
+  routing: served=2305 no_quarry=4 too_close=26 no_field=10 wrong_field=5 unwalkable=1
+  census       0.005 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.108 ms/tick over 35 calls
+  flow_admin   0.006 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.122 ms/tick
+window 2 gpu alive=100 hunting=92 bait=4 gcMs=12 vanillaAvgMs=3.18
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 236  routes served 2384  declined as unwalkable 1  failures 0
+  last solve 40.94 ms in 320 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing: served=2384 no_quarry=10 too_close=35 no_field=8 unwalkable=1
+  census       0.006 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.109 ms/tick over 34 calls
+  flow_admin   0.008 ms/tick over 941 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.125 ms/tick
+window 3 cpu alive=100 hunting=91 bait=4 gcMs=0 vanillaAvgMs=13.69
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 236  routes served 0  declined as unwalkable 0  failures 0
+  last solve 40.94 ms in 320 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing:
+  census       0.007 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.010 ms/tick
+window 4 cpu alive=100 hunting=95 bait=4 gcMs=3 vanillaAvgMs=10.54
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 236  routes served 0  declined as unwalkable 0  failures 0
+  last solve 40.94 ms in 320 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing:
+  census       0.006 ms/tick over 299 calls
+  blackboard   0.003 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.009 ms/tick
+window 5 gpu alive=100 hunting=94 bait=4 gcMs=21 vanillaAvgMs=3.02
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 314  routes served 2301  declined as unwalkable 1  failures 0
+  last solve 39.72 ms in 288 passes, last scan slice 0.01 ms, 11664 sections read in total
+  routing: served=2301 no_quarry=13 too_close=33 no_field=11 wrong_field=14 unwalkable=1
+  census       0.004 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.211 ms/tick over 55 calls
+  flow_admin   0.006 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.222 ms/tick
+window 6 gpu alive=100 hunting=94 bait=4 gcMs=7 vanillaAvgMs=3.67
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 392  routes served 2353  declined as unwalkable 0  failures 0
+  last solve 69.65 ms in 296 passes, last scan slice 0.00 ms, 14256 sections read in total
+  routing: served=2353 no_quarry=11 too_close=29 no_field=14
+  census       0.005 ms/tick over 299 calls
+  blackboard   0.000 ms/tick over 30 calls
+  flow_scan    0.223 ms/tick over 54 calls
+  flow_admin   0.004 ms/tick over 941 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.233 ms/tick
+window 7 cpu alive=100 hunting=93 bait=4 gcMs=6 vanillaAvgMs=10.30
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 392  routes served 0  declined as unwalkable 0  failures 0
+  last solve 69.65 ms in 296 passes, last scan slice 0.00 ms, 14256 sections read in total
+  routing:
+  census       0.004 ms/tick over 299 calls
+  blackboard   0.000 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.004 ms/tick
+window 8 cpu alive=100 hunting=91 bait=4 gcMs=0 vanillaAvgMs=10.30
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 392  routes served 0  declined as unwalkable 0  failures 0
+  last solve 69.65 ms in 296 passes, last scan slice 0.00 ms, 14256 sections read in total
+  routing:
+  census       0.004 ms/tick over 299 calls
+  blackboard   0.000 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.005 ms/tick
+window 9 gpu alive=100 hunting=93 bait=4 gcMs=17 vanillaAvgMs=3.15
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 472  routes served 2287  declined as unwalkable 0  failures 0
+  last solve 39.55 ms in 352 passes, last scan slice 0.00 ms, 16848 sections read in total
+  routing: served=2287 no_quarry=5 too_close=25 no_field=7 wrong_field=26
+  census       0.003 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.101 ms/tick over 35 calls
+  flow_admin   0.003 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.108 ms/tick
+done
+
+===== 200 =====
+mobs=200 sites=4 settle=100 window=300 pairs=5 drowse=false breed=natural mix heapMax=4024MB cpus=16 java=25.0.3+9-LTS minVisitedNodes=1500
+population RUNNER=130 CLIMBER=54 FLANKER=12 DRAGGER=1 STALKER=3
+window 0 cpu alive=200 hunting=184 bait=4 gcMs=8 vanillaAvgMs=19.20
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 80  routes served 0  declined as unwalkable 0  failures 0
+  last solve 31.36 ms in 352 passes, last scan slice 0.01 ms, 2592 sections read in total
+  routing:
+  census       0.011 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.013 ms/tick
+window 1 gpu alive=200 hunting=188 bait=4 gcMs=36 vanillaAvgMs=5.01
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 160  routes served 4752  declined as unwalkable 0  failures 0
+  last solve 47.97 ms in 352 passes, last scan slice 0.01 ms, 5184 sections read in total
+  routing: served=4752 no_quarry=13 too_close=96 not_the_quarry=1 no_field=24 wrong_field=7
+  census       0.009 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.116 ms/tick over 35 calls
+  flow_admin   0.005 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.132 ms/tick
+window 2 gpu alive=200 hunting=183 bait=4 gcMs=24 vanillaAvgMs=6.06
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 236  routes served 4776  declined as unwalkable 2  failures 0
+  last solve 43.83 ms in 320 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing: served=4776 no_quarry=22 too_close=68 no_field=13 wrong_field=4 unwalkable=2
+  census       0.010 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.130 ms/tick over 34 calls
+  flow_admin   0.005 ms/tick over 941 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.148 ms/tick
+window 3 cpu alive=200 hunting=187 bait=4 gcMs=17 vanillaAvgMs=19.20
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 236  routes served 0  declined as unwalkable 0  failures 0
+  last solve 43.83 ms in 320 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing:
+  census       0.009 ms/tick over 299 calls
+  blackboard   0.003 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.011 ms/tick
+window 4 cpu alive=200 hunting=186 bait=4 gcMs=7 vanillaAvgMs=18.99
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 236  routes served 0  declined as unwalkable 0  failures 0
+  last solve 43.83 ms in 320 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing:
+  census       0.011 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.013 ms/tick
+window 5 gpu alive=200 hunting=183 bait=4 gcMs=30 vanillaAvgMs=5.06
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 313  routes served 4620  declined as unwalkable 2  failures 0
+  last solve 43.24 ms in 288 passes, last scan slice 0.01 ms, 11664 sections read in total
+  routing: served=4620 no_quarry=12 too_close=82 no_field=14 wrong_field=32 unwalkable=2
+  census       0.006 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.225 ms/tick over 55 calls
+  flow_admin   0.005 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.237 ms/tick
+window 6 gpu alive=200 hunting=186 bait=4 gcMs=36 vanillaAvgMs=5.16
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 392  routes served 4817  declined as unwalkable 7  failures 0
+  last solve 40.99 ms in 320 passes, last scan slice 0.00 ms, 14256 sections read in total
+  routing: served=4817 no_quarry=12 too_close=70 not_the_quarry=1 no_field=21 wrong_field=2 unwalkable=7
+  census       0.005 ms/tick over 299 calls
+  blackboard   0.000 ms/tick over 30 calls
+  flow_scan    0.232 ms/tick over 54 calls
+  flow_admin   0.004 ms/tick over 941 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.242 ms/tick
+window 7 cpu alive=200 hunting=183 bait=4 gcMs=9 vanillaAvgMs=19.21
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 392  routes served 0  declined as unwalkable 0  failures 0
+  last solve 40.99 ms in 320 passes, last scan slice 0.00 ms, 14256 sections read in total
+  routing:
+  census       0.006 ms/tick over 299 calls
+  blackboard   0.000 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.006 ms/tick
+window 8 cpu alive=200 hunting=186 bait=4 gcMs=17 vanillaAvgMs=18.48
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 392  routes served 0  declined as unwalkable 0  failures 0
+  last solve 40.99 ms in 320 passes, last scan slice 0.00 ms, 14256 sections read in total
+  routing:
+  census       0.005 ms/tick over 299 calls
+  blackboard   0.000 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.006 ms/tick
+window 9 gpu alive=200 hunting=181 bait=4 gcMs=35 vanillaAvgMs=4.98
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 472  routes served 4616  declined as unwalkable 1  failures 0
+  last solve 45.23 ms in 352 passes, last scan slice 0.00 ms, 16848 sections read in total
+  routing: served=4616 no_quarry=17 too_close=61 no_field=18 wrong_field=52 unwalkable=1
+  census       0.004 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.096 ms/tick over 35 calls
+  flow_admin   0.003 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.104 ms/tick
+done
+
+===== 400 =====
+mobs=400 sites=4 settle=100 window=300 pairs=5 drowse=false breed=natural mix heapMax=4024MB cpus=16 java=25.0.3+9-LTS minVisitedNodes=1500
+population RUNNER=252 CLIMBER=111 FLANKER=34 DRAGGER=2 STALKER=1
+window 0 cpu alive=399 hunting=372 bait=4 gcMs=30 vanillaAvgMs=38.84
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 80  routes served 0  declined as unwalkable 0  failures 0
+  last solve 57.02 ms in 352 passes, last scan slice 0.01 ms, 2592 sections read in total
+  routing:
+  census       0.017 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.019 ms/tick
+window 1 gpu alive=399 hunting=373 bait=4 gcMs=58 vanillaAvgMs=10.03
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 160  routes served 9660  declined as unwalkable 2  failures 0
+  last solve 30.76 ms in 320 passes, last scan slice 0.01 ms, 5184 sections read in total
+  routing: served=9660 no_quarry=31 too_close=158 not_the_quarry=1 no_field=43 wrong_field=17 unwalkable=2
+  census       0.021 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.126 ms/tick over 35 calls
+  flow_admin   0.005 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.155 ms/tick
+window 2 gpu alive=399 hunting=369 bait=4 gcMs=26 vanillaAvgMs=11.75
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 236  routes served 9662  declined as unwalkable 2  failures 0
+  last solve 52.11 ms in 320 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing: served=9662 no_quarry=34 too_close=169 no_field=16 wrong_field=9 unwalkable=2
+  census       0.013 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.116 ms/tick over 34 calls
+  flow_admin   0.006 ms/tick over 941 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.138 ms/tick
+window 3 cpu alive=399 hunting=373 bait=4 gcMs=6 vanillaAvgMs=39.94
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 236  routes served 0  declined as unwalkable 0  failures 0
+  last solve 52.11 ms in 320 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing:
+  census       0.014 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.016 ms/tick
+window 4 cpu alive=399 hunting=371 bait=4 gcMs=15 vanillaAvgMs=38.92
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 236  routes served 0  declined as unwalkable 0  failures 0
+  last solve 52.11 ms in 320 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing:
+  census       0.011 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.013 ms/tick
+window 5 gpu alive=399 hunting=368 bait=4 gcMs=38 vanillaAvgMs=8.94
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 312  routes served 9458  declined as unwalkable 5  failures 0
+  last solve 43.69 ms in 288 passes, last scan slice 0.01 ms, 11664 sections read in total
+  routing: served=9458 no_quarry=33 too_close=142 no_field=36 wrong_field=46 unwalkable=5
+  census       0.009 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.215 ms/tick over 55 calls
+  flow_admin   0.005 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.231 ms/tick
+window 6 gpu alive=399 hunting=372 bait=4 gcMs=32 vanillaAvgMs=9.27
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 392  routes served 9587  declined as unwalkable 5  failures 0
+  last solve 46.30 ms in 320 passes, last scan slice 0.00 ms, 14256 sections read in total
+  routing: served=9587 no_quarry=38 too_close=144 no_field=57 wrong_field=4 unwalkable=5
+  census       0.009 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.202 ms/tick over 54 calls
+  flow_admin   0.005 ms/tick over 941 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.218 ms/tick
+window 7 cpu alive=399 hunting=369 bait=4 gcMs=7 vanillaAvgMs=36.74
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 392  routes served 0  declined as unwalkable 0  failures 0
+  last solve 46.30 ms in 320 passes, last scan slice 0.00 ms, 14256 sections read in total
+  routing:
+  census       0.010 ms/tick over 299 calls
+  blackboard   0.000 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.011 ms/tick
+window 8 cpu alive=399 hunting=371 bait=4 gcMs=19 vanillaAvgMs=39.59
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 392  routes served 0  declined as unwalkable 0  failures 0
+  last solve 46.30 ms in 320 passes, last scan slice 0.00 ms, 14256 sections read in total
+  routing:
+  census       0.012 ms/tick over 299 calls
+  blackboard   0.000 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.012 ms/tick
+window 9 gpu alive=399 hunting=369 bait=4 gcMs=44 vanillaAvgMs=8.51
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 472  routes served 9265  declined as unwalkable 7  failures 0
+  last solve 55.40 ms in 352 passes, last scan slice 0.00 ms, 16848 sections read in total
+  routing: served=9265 no_quarry=26 too_close=178 not_the_quarry=3 no_field=34 wrong_field=100 unwalkable=7
+  census       0.009 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.097 ms/tick over 35 calls
+  flow_admin   0.003 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.109 ms/tick
+done
+
+===== 600 =====
+mobs=600 sites=4 settle=100 window=300 pairs=5 drowse=false breed=natural mix heapMax=4024MB cpus=16 java=25.0.3+9-LTS minVisitedNodes=1500
+population RUNNER=388 CLIMBER=159 FLANKER=53 DRAGGER=0 STALKER=0
+window 0 cpu alive=600 hunting=560 bait=4 gcMs=54 vanillaAvgMs=58.43
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 80  routes served 0  declined as unwalkable 0  failures 0
+  last solve 43.52 ms in 352 passes, last scan slice 0.01 ms, 2592 sections read in total
+  routing:
+  census       0.023 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.025 ms/tick
+window 1 gpu alive=600 hunting=558 bait=4 gcMs=79 vanillaAvgMs=12.85
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 160  routes served 14272  declined as unwalkable 5  failures 0
+  last solve 34.42 ms in 352 passes, last scan slice 0.01 ms, 5184 sections read in total
+  routing: served=14272 no_quarry=51 too_close=208 no_field=85 wrong_field=56 unwalkable=5
+  census       0.014 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.116 ms/tick over 35 calls
+  flow_admin   0.005 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.137 ms/tick
+window 2 gpu alive=600 hunting=557 bait=4 gcMs=29 vanillaAvgMs=10.69
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 236  routes served 14510  declined as unwalkable 4  failures 0
+  last solve 43.87 ms in 320 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing: served=14510 no_quarry=36 too_close=209 no_field=21 wrong_field=15 unwalkable=4
+  census       0.012 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.107 ms/tick over 34 calls
+  flow_admin   0.006 ms/tick over 941 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.127 ms/tick
+window 3 cpu alive=600 hunting=562 bait=4 gcMs=28 vanillaAvgMs=56.48
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 236  routes served 0  declined as unwalkable 0  failures 0
+  last solve 43.87 ms in 320 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing:
+  census       0.014 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.016 ms/tick
+window 4 cpu alive=600 hunting=562 bait=4 gcMs=34 vanillaAvgMs=58.45
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 236  routes served 0  declined as unwalkable 0  failures 0
+  last solve 43.87 ms in 320 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing:
+  census       0.015 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.017 ms/tick
+window 5 gpu alive=600 hunting=559 bait=4 gcMs=51 vanillaAvgMs=14.00
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 312  routes served 14073  declined as unwalkable 3  failures 0
+  last solve 45.10 ms in 288 passes, last scan slice 0.01 ms, 11664 sections read in total
+  routing: served=14073 no_quarry=46 too_close=193 no_field=66 wrong_field=85 unwalkable=3
+  census       0.014 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.202 ms/tick over 55 calls
+  flow_admin   0.006 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.223 ms/tick
+window 6 gpu alive=600 hunting=559 bait=4 gcMs=57 vanillaAvgMs=11.14
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 392  routes served 14626  declined as unwalkable 3  failures 0
+  last solve 40.93 ms in 296 passes, last scan slice 0.00 ms, 14256 sections read in total
+  routing: served=14626 no_quarry=45 too_close=163 not_the_quarry=1 no_field=68 wrong_field=6 unwalkable=3
+  census       0.011 ms/tick over 299 calls
+  blackboard   0.000 ms/tick over 30 calls
+  flow_scan    0.208 ms/tick over 54 calls
+  flow_admin   0.004 ms/tick over 941 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.224 ms/tick
+window 7 cpu alive=600 hunting=561 bait=4 gcMs=31 vanillaAvgMs=59.61
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 392  routes served 0  declined as unwalkable 0  failures 0
+  last solve 40.93 ms in 296 passes, last scan slice 0.00 ms, 14256 sections read in total
+  routing:
+  census       0.014 ms/tick over 299 calls
+  blackboard   0.000 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.015 ms/tick
+window 8 cpu alive=600 hunting=558 bait=4 gcMs=44 vanillaAvgMs=57.48
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 392  routes served 0  declined as unwalkable 0  failures 0
+  last solve 40.93 ms in 296 passes, last scan slice 0.00 ms, 14256 sections read in total
+  routing:
+  census       0.013 ms/tick over 299 calls
+  blackboard   0.000 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.014 ms/tick
+window 9 gpu alive=600 hunting=559 bait=4 gcMs=55 vanillaAvgMs=12.17
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 472  routes served 14176  declined as unwalkable 0  failures 0
+  last solve 50.14 ms in 352 passes, last scan slice 0.00 ms, 16848 sections read in total
+  routing: served=14176 no_quarry=41 too_close=200 not_the_quarry=1 no_field=30 wrong_field=117
+  census       0.011 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.092 ms/tick over 35 calls
+  flow_admin   0.003 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.107 ms/tick
+done
+
+===== 800 =====
+mobs=800 sites=4 settle=100 window=300 pairs=5 drowse=false breed=natural mix heapMax=4024MB cpus=16 java=25.0.3+9-LTS minVisitedNodes=1500
+population RUNNER=529 CLIMBER=214 FLANKER=51 DRAGGER=4 STALKER=2
+window 0 cpu alive=799 hunting=740 bait=4 gcMs=65 vanillaAvgMs=79.14
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 80  routes served 0  declined as unwalkable 0  failures 0
+  last solve 41.38 ms in 352 passes, last scan slice 0.01 ms, 2592 sections read in total
+  routing:
+  census       0.028 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.030 ms/tick
+window 1 gpu alive=799 hunting=738 bait=4 gcMs=54 vanillaAvgMs=19.63
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 160  routes served 19263  declined as unwalkable 13  failures 0
+  last solve 55.88 ms in 328 passes, last scan slice 0.01 ms, 5184 sections read in total
+  routing: served=19263 no_quarry=64 too_close=343 not_the_quarry=4 no_field=64 wrong_field=48 unwalkable=13
+  census       0.021 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.123 ms/tick over 35 calls
+  flow_admin   0.005 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.152 ms/tick
+window 2 gpu alive=799 hunting=735 bait=4 gcMs=40 vanillaAvgMs=17.95
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 236  routes served 19424  declined as unwalkable 5  failures 0
+  last solve 44.65 ms in 352 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing: served=19424 no_quarry=89 too_close=264 no_field=46 wrong_field=14 unwalkable=5
+  census       0.021 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.132 ms/tick over 34 calls
+  flow_admin   0.005 ms/tick over 941 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.160 ms/tick
+window 3 cpu alive=799 hunting=743 bait=4 gcMs=35 vanillaAvgMs=79.31
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 236  routes served 0  declined as unwalkable 0  failures 0
+  last solve 44.65 ms in 352 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing:
+  census       0.023 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.025 ms/tick
+window 4 cpu alive=799 hunting=735 bait=4 gcMs=45 vanillaAvgMs=77.86
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 236  routes served 0  declined as unwalkable 0  failures 0
+  last solve 44.65 ms in 352 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing:
+  census       0.026 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.028 ms/tick
+window 5 gpu alive=799 hunting=744 bait=4 gcMs=67 vanillaAvgMs=19.61
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 312  routes served 19059  declined as unwalkable 9  failures 0
+  last solve 59.77 ms in 288 passes, last scan slice 0.01 ms, 11664 sections read in total
+  routing: served=19059 no_quarry=66 too_close=284 not_the_quarry=1 no_field=75 wrong_field=143 unwalkable=9
+  census       0.020 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.232 ms/tick over 55 calls
+  flow_admin   0.007 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.259 ms/tick
+window 6 gpu alive=799 hunting=742 bait=4 gcMs=36 vanillaAvgMs=20.11
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 392  routes served 19768  declined as unwalkable 8  failures 0
+  last solve 47.83 ms in 320 passes, last scan slice 0.01 ms, 14256 sections read in total
+  routing: served=19768 no_quarry=63 too_close=298 not_the_quarry=2 no_field=57 wrong_field=1 unwalkable=8
+  census       0.019 ms/tick over 299 calls
+  blackboard   0.000 ms/tick over 30 calls
+  flow_scan    0.241 ms/tick over 54 calls
+  flow_admin   0.005 ms/tick over 941 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.265 ms/tick
+window 7 cpu alive=799 hunting=736 bait=4 gcMs=35 vanillaAvgMs=75.42
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 392  routes served 0  declined as unwalkable 0  failures 0
+  last solve 47.83 ms in 320 passes, last scan slice 0.01 ms, 14256 sections read in total
+  routing:
+  census       0.024 ms/tick over 299 calls
+  blackboard   0.000 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.024 ms/tick
+window 8 cpu alive=799 hunting=740 bait=4 gcMs=57 vanillaAvgMs=81.69
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 392  routes served 0  declined as unwalkable 0  failures 0
+  last solve 47.83 ms in 320 passes, last scan slice 0.01 ms, 14256 sections read in total
+  routing:
+  census       0.025 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.026 ms/tick
+window 9 gpu alive=799 hunting=734 bait=4 gcMs=62 vanillaAvgMs=19.90
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 472  routes served 18860  declined as unwalkable 14  failures 0
+  last solve 64.32 ms in 352 passes, last scan slice 0.00 ms, 16848 sections read in total
+  routing: served=18860 no_quarry=91 too_close=301 no_field=34 wrong_field=142 unwalkable=14
+  census       0.022 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.132 ms/tick over 35 calls
+  flow_admin   0.004 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.160 ms/tick
+done
+
+===== 1000 =====
+mobs=1000 sites=4 settle=100 window=300 pairs=5 drowse=false breed=natural mix heapMax=4024MB cpus=16 java=25.0.3+9-LTS minVisitedNodes=1500
+population RUNNER=666 CLIMBER=258 FLANKER=65 DRAGGER=9 STALKER=2
+window 0 cpu alive=1000 hunting=934 bait=4 gcMs=87 vanillaAvgMs=101.07
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 80  routes served 0  declined as unwalkable 0  failures 0
+  last solve 31.53 ms in 352 passes, last scan slice 0.01 ms, 2592 sections read in total
+  routing:
+  census       0.029 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.031 ms/tick
+window 1 gpu alive=1000 hunting=940 bait=4 gcMs=96 vanillaAvgMs=22.13
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 160  routes served 24142  declined as unwalkable 10  failures 0
+  last solve 48.11 ms in 352 passes, last scan slice 0.01 ms, 5184 sections read in total
+  routing: served=24142 no_quarry=65 too_close=370 not_the_quarry=2 no_field=115 wrong_field=62 unwalkable=10
+  census       0.020 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.127 ms/tick over 35 calls
+  flow_admin   0.005 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.154 ms/tick
+window 2 gpu alive=1000 hunting=942 bait=4 gcMs=51 vanillaAvgMs=21.59
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 236  routes served 24301  declined as unwalkable 14  failures 0
+  last solve 32.05 ms in 320 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing: served=24301 no_quarry=75 too_close=380 not_the_quarry=1 no_field=45 wrong_field=16 unwalkable=14
+  census       0.024 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.133 ms/tick over 34 calls
+  flow_admin   0.004 ms/tick over 941 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.163 ms/tick
+window 3 cpu alive=1000 hunting=945 bait=4 gcMs=70 vanillaAvgMs=99.01
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 236  routes served 0  declined as unwalkable 0  failures 0
+  last solve 32.05 ms in 320 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing:
+  census       0.026 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.028 ms/tick
+window 4 cpu alive=1000 hunting=941 bait=4 gcMs=95 vanillaAvgMs=92.20
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 236  routes served 0  declined as unwalkable 0  failures 0
+  last solve 32.05 ms in 320 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing:
+  census       0.027 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.029 ms/tick
+window 5 gpu alive=1000 hunting=937 bait=4 gcMs=87 vanillaAvgMs=22.95
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 313  routes served 23718  declined as unwalkable 15  failures 0
+  last solve 42.12 ms in 320 passes, last scan slice 0.01 ms, 11664 sections read in total
+  routing: served=23718 no_quarry=66 too_close=383 not_the_quarry=3 no_field=73 wrong_field=137 unwalkable=15
+  census       0.023 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.204 ms/tick over 55 calls
+  flow_admin   0.005 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.234 ms/tick
+window 6 gpu alive=1000 hunting=943 bait=4 gcMs=48 vanillaAvgMs=21.93
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 392  routes served 24317  declined as unwalkable 10  failures 0
+  last solve 42.45 ms in 296 passes, last scan slice 0.00 ms, 14256 sections read in total
+  routing: served=24317 no_quarry=47 too_close=372 not_the_quarry=2 no_field=103 wrong_field=4 unwalkable=10
+  census       0.022 ms/tick over 299 calls
+  blackboard   0.000 ms/tick over 30 calls
+  flow_scan    0.213 ms/tick over 54 calls
+  flow_admin   0.004 ms/tick over 941 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.240 ms/tick
+window 7 cpu alive=1000 hunting=939 bait=4 gcMs=58 vanillaAvgMs=100.08
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 392  routes served 0  declined as unwalkable 0  failures 0
+  last solve 42.45 ms in 296 passes, last scan slice 0.00 ms, 14256 sections read in total
+  routing:
+  census       0.027 ms/tick over 299 calls
+  blackboard   0.000 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.028 ms/tick
+window 8 cpu alive=1000 hunting=942 bait=4 gcMs=95 vanillaAvgMs=100.46
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 392  routes served 0  declined as unwalkable 0  failures 0
+  last solve 42.45 ms in 296 passes, last scan slice 0.00 ms, 14256 sections read in total
+  routing:
+  census       0.025 ms/tick over 299 calls
+  blackboard   0.000 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.026 ms/tick
+window 9 gpu alive=1000 hunting=936 bait=4 gcMs=93 vanillaAvgMs=23.08
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 472  routes served 23612  declined as unwalkable 9  failures 0
+  last solve 38.43 ms in 352 passes, last scan slice 0.00 ms, 16848 sections read in total
+  routing: served=23612 no_quarry=64 too_close=367 no_field=36 wrong_field=196 unwalkable=9
+  census       0.023 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.107 ms/tick over 35 calls
+  flow_admin   0.003 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.134 ms/tick
+done
+
+===== 400-default-settings =====
+mobs=400 sites=4 settle=100 window=300 pairs=5 drowse=true breed=natural mix heapMax=4024MB cpus=16 java=25.0.3+9-LTS minVisitedNodes=1500
+population RUNNER=275 CLIMBER=88 FLANKER=32 DRAGGER=2 STALKER=3
+window 0 cpu alive=400 hunting=375 bait=4 gcMs=19 vanillaAvgMs=17.22
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 80  routes served 0  declined as unwalkable 0  failures 0
+  last solve 29.25 ms in 352 passes, last scan slice 0.01 ms, 2592 sections read in total
+  routing:
+  census       0.012 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.014 ms/tick
+window 1 gpu alive=400 hunting=381 bait=4 gcMs=44 vanillaAvgMs=7.70
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 160  routes served 5479  declined as unwalkable 3  failures 0
+  last solve 47.23 ms in 352 passes, last scan slice 0.01 ms, 5184 sections read in total
+  routing: served=5479 too_close=120 not_the_quarry=1 no_field=4 wrong_field=2 unwalkable=3
+  census       0.017 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.107 ms/tick over 35 calls
+  flow_admin   0.005 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.131 ms/tick
+window 2 gpu alive=400 hunting=382 bait=4 gcMs=25 vanillaAvgMs=7.37
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 236  routes served 5469  declined as unwalkable 6  failures 0
+  last solve 44.69 ms in 320 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing: served=5469 too_close=126 not_the_quarry=3 no_field=5 wrong_field=1 unwalkable=6
+  census       0.009 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.096 ms/tick over 34 calls
+  flow_admin   0.005 ms/tick over 941 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.110 ms/tick
+window 3 cpu alive=400 hunting=387 bait=4 gcMs=6 vanillaAvgMs=18.78
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 236  routes served 0  declined as unwalkable 0  failures 0
+  last solve 44.69 ms in 320 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing:
+  census       0.009 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.011 ms/tick
+window 4 cpu alive=400 hunting=381 bait=4 gcMs=22 vanillaAvgMs=17.74
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 236  routes served 0  declined as unwalkable 0  failures 0
+  last solve 44.69 ms in 320 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing:
+  census       0.009 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.010 ms/tick
+window 5 gpu alive=400 hunting=376 bait=4 gcMs=65 vanillaAvgMs=8.12
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 314  routes served 5482  declined as unwalkable 4  failures 0
+  last solve 41.87 ms in 288 passes, last scan slice 0.01 ms, 11664 sections read in total
+  routing: served=5482 too_close=117 not_the_quarry=2 no_field=7 wrong_field=12 unwalkable=4
+  census       0.008 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.196 ms/tick over 55 calls
+  flow_admin   0.006 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.210 ms/tick
+window 6 gpu alive=400 hunting=381 bait=4 gcMs=29 vanillaAvgMs=7.65
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 392  routes served 5416  declined as unwalkable 3  failures 0
+  last solve 37.74 ms in 296 passes, last scan slice 0.00 ms, 14256 sections read in total
+  routing: served=5416 too_close=116 no_field=4 unwalkable=3
+  census       0.009 ms/tick over 299 calls
+  blackboard   0.000 ms/tick over 30 calls
+  flow_scan    0.184 ms/tick over 54 calls
+  flow_admin   0.005 ms/tick over 941 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.198 ms/tick
+window 7 cpu alive=400 hunting=387 bait=4 gcMs=9 vanillaAvgMs=18.10
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 392  routes served 0  declined as unwalkable 0  failures 0
+  last solve 37.74 ms in 296 passes, last scan slice 0.00 ms, 14256 sections read in total
+  routing:
+  census       0.009 ms/tick over 299 calls
+  blackboard   0.000 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.010 ms/tick
+window 8 cpu alive=400 hunting=381 bait=4 gcMs=7 vanillaAvgMs=18.90
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 392  routes served 0  declined as unwalkable 0  failures 0
+  last solve 37.74 ms in 296 passes, last scan slice 0.00 ms, 14256 sections read in total
+  routing:
+  census       0.009 ms/tick over 299 calls
+  blackboard   0.000 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.009 ms/tick
+window 9 gpu alive=400 hunting=375 bait=4 gcMs=36 vanillaAvgMs=8.02
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 472  routes served 5465  declined as unwalkable 1  failures 0
+  last solve 30.50 ms in 352 passes, last scan slice 0.00 ms, 16848 sections read in total
+  routing: served=5465 too_close=133 no_field=4 wrong_field=13 unwalkable=1
+  census       0.008 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.103 ms/tick over 35 calls
+  flow_admin   0.004 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.116 ms/tick
+done
+
+===== 800-default-settings =====
+mobs=800 sites=4 settle=100 window=300 pairs=5 drowse=true breed=natural mix heapMax=4024MB cpus=16 java=25.0.3+9-LTS minVisitedNodes=1500
+population RUNNER=539 CLIMBER=203 FLANKER=48 DRAGGER=8 STALKER=2
+window 0 cpu alive=799 hunting=768 bait=4 gcMs=24 vanillaAvgMs=45.00
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 80  routes served 0  declined as unwalkable 0  failures 0
+  last solve 50.28 ms in 352 passes, last scan slice 0.01 ms, 2592 sections read in total
+  routing:
+  census       0.034 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.036 ms/tick
+window 1 gpu alive=799 hunting=763 bait=4 gcMs=54 vanillaAvgMs=16.02
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 160  routes served 10988  declined as unwalkable 5  failures 0
+  last solve 50.58 ms in 328 passes, last scan slice 0.01 ms, 5184 sections read in total
+  routing: served=10988 too_close=191 no_field=20 wrong_field=15 unwalkable=5
+  census       0.026 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.120 ms/tick over 35 calls
+  flow_admin   0.006 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.155 ms/tick
+window 2 gpu alive=799 hunting=764 bait=4 gcMs=31 vanillaAvgMs=18.04
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 236  routes served 10821  declined as unwalkable 8  failures 0
+  last solve 55.74 ms in 352 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing: served=10821 too_close=180 no_field=6 wrong_field=2 unwalkable=8
+  census       0.026 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.117 ms/tick over 34 calls
+  flow_admin   0.005 ms/tick over 941 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.151 ms/tick
+window 3 cpu alive=799 hunting=771 bait=4 gcMs=24 vanillaAvgMs=41.96
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 236  routes served 0  declined as unwalkable 0  failures 0
+  last solve 55.74 ms in 352 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing:
+  census       0.024 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.026 ms/tick
+window 4 cpu alive=799 hunting=767 bait=4 gcMs=22 vanillaAvgMs=42.09
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 236  routes served 0  declined as unwalkable 0  failures 0
+  last solve 55.74 ms in 352 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing:
+  census       0.024 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.026 ms/tick
+window 5 gpu alive=799 hunting=765 bait=4 gcMs=42 vanillaAvgMs=17.69
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 314  routes served 10754  declined as unwalkable 5  failures 0
+  last solve 46.13 ms in 288 passes, last scan slice 0.01 ms, 11664 sections read in total
+  routing: served=10754 too_close=185 not_the_quarry=1 no_field=10 wrong_field=16 unwalkable=5
+  census       0.026 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.252 ms/tick over 55 calls
+  flow_admin   0.006 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.286 ms/tick
+window 6 gpu alive=799 hunting=775 bait=4 gcMs=32 vanillaAvgMs=18.54
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 392  routes served 11067  declined as unwalkable 6  failures 0
+  last solve 43.16 ms in 320 passes, last scan slice 0.00 ms, 14256 sections read in total
+  routing: served=11067 too_close=161 not_the_quarry=1 no_field=9 wrong_field=1 unwalkable=6
+  census       0.026 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.250 ms/tick over 54 calls
+  flow_admin   0.006 ms/tick over 941 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.282 ms/tick
+window 7 cpu alive=799 hunting=770 bait=4 gcMs=19 vanillaAvgMs=47.42
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 392  routes served 0  declined as unwalkable 0  failures 0
+  last solve 43.16 ms in 320 passes, last scan slice 0.00 ms, 14256 sections read in total
+  routing:
+  census       0.026 ms/tick over 299 calls
+  blackboard   0.000 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.001 ms/tick over 4 calls
+  shared total  0.027 ms/tick
+window 8 cpu alive=799 hunting=774 bait=4 gcMs=27 vanillaAvgMs=46.79
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 392  routes served 0  declined as unwalkable 0  failures 0
+  last solve 43.16 ms in 320 passes, last scan slice 0.00 ms, 14256 sections read in total
+  routing:
+  census       0.028 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.029 ms/tick
+window 9 gpu alive=799 hunting=762 bait=4 gcMs=39 vanillaAvgMs=18.30
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 472  routes served 10994  declined as unwalkable 0  failures 0
+  last solve 47.59 ms in 352 passes, last scan slice 0.00 ms, 16848 sections read in total
+  routing: served=10994 too_close=244 not_the_quarry=1 no_field=6 wrong_field=30
+  census       0.023 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.108 ms/tick over 35 calls
+  flow_admin   0.004 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.137 ms/tick
+done
+
+===== 400-runners-only =====
+mobs=400 sites=4 settle=100 window=300 pairs=5 drowse=false breed=RUNNER heapMax=4024MB cpus=16 java=25.0.3+9-LTS minVisitedNodes=1500
+population RUNNER=400 CLIMBER=0 FLANKER=0 DRAGGER=0 STALKER=0
+window 0 cpu alive=399 hunting=360 bait=4 gcMs=20 vanillaAvgMs=50.96
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 80  routes served 0  declined as unwalkable 0  failures 0
+  last solve 25.42 ms in 176 passes, last scan slice 0.01 ms, 2592 sections read in total
+  routing:
+  census       0.021 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.023 ms/tick
+window 1 gpu alive=399 hunting=358 bait=4 gcMs=34 vanillaAvgMs=9.70
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 160  routes served 10244  declined as unwalkable 6  failures 0
+  last solve 32.60 ms in 176 passes, last scan slice 0.01 ms, 5184 sections read in total
+  routing: served=10244 no_quarry=47 too_close=204 no_field=63 wrong_field=32 unwalkable=6
+  census       0.022 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.125 ms/tick over 35 calls
+  flow_admin   0.005 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.155 ms/tick
+window 2 gpu alive=399 hunting=355 bait=4 gcMs=22 vanillaAvgMs=9.14
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 240  routes served 10198  declined as unwalkable 4  failures 0
+  last solve 23.94 ms in 160 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing: served=10198 no_quarry=43 too_close=155 no_field=34 wrong_field=15 unwalkable=4
+  census       0.011 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.171 ms/tick over 44 calls
+  flow_admin   0.006 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.191 ms/tick
+window 3 cpu alive=399 hunting=357 bait=4 gcMs=16 vanillaAvgMs=49.35
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 240  routes served 0  declined as unwalkable 0  failures 0
+  last solve 23.94 ms in 160 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing:
+  census       0.011 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.013 ms/tick
+window 4 cpu alive=399 hunting=358 bait=4 gcMs=28 vanillaAvgMs=46.49
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 240  routes served 0  declined as unwalkable 0  failures 0
+  last solve 23.94 ms in 160 passes, last scan slice 0.01 ms, 7776 sections read in total
+  routing:
+  census       0.011 ms/tick over 299 calls
+  blackboard   0.002 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.013 ms/tick
+window 5 gpu alive=399 hunting=359 bait=4 gcMs=45 vanillaAvgMs=8.20
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 320  routes served 10163  declined as unwalkable 7  failures 0
+  last solve 23.78 ms in 160 passes, last scan slice 0.01 ms, 11664 sections read in total
+  routing: served=10163 no_quarry=41 too_close=187 no_field=33 wrong_field=73 unwalkable=7
+  census       0.009 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.214 ms/tick over 55 calls
+  flow_admin   0.005 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.229 ms/tick
+window 6 gpu alive=399 hunting=355 bait=4 gcMs=31 vanillaAvgMs=9.47
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 392  routes served 10337  declined as unwalkable 10  failures 0
+  last solve 25.37 ms in 176 passes, last scan slice 1.98 ms, 14240 sections read in total
+  routing: served=10337 no_quarry=48 too_close=187 no_field=56 unwalkable=10
+  census       0.008 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.223 ms/tick over 53 calls
+  flow_admin   0.005 ms/tick over 941 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.237 ms/tick
+window 7 cpu alive=399 hunting=362 bait=4 gcMs=24 vanillaAvgMs=49.52
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 396  routes served 0  declined as unwalkable 0  failures 0
+  last solve 27.53 ms in 144 passes, last scan slice 0.12 ms, 14256 sections read in total
+  routing:
+  census       0.010 ms/tick over 299 calls
+  blackboard   0.000 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.011 ms/tick
+window 8 cpu alive=399 hunting=361 bait=4 gcMs=19 vanillaAvgMs=49.37
+  fields 0 covering 0 cells  (128x48x128 each, per gait)
+  solves 396  routes served 0  declined as unwalkable 0  failures 0
+  last solve 27.53 ms in 144 passes, last scan slice 0.12 ms, 14256 sections read in total
+  routing:
+  census       0.011 ms/tick over 299 calls
+  blackboard   0.000 ms/tick over 30 calls
+  flow_scan    0.000 ms/tick over 0 calls
+  flow_admin   0.000 ms/tick over 0 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.011 ms/tick
+window 9 gpu alive=399 hunting=359 bait=4 gcMs=43 vanillaAvgMs=8.45
+  fields 4 covering 3145728 cells  (128x48x128 each, per gait)
+  solves 476  routes served 10010  declined as unwalkable 2  failures 0
+  last solve 24.95 ms in 176 passes, last scan slice 0.00 ms, 16848 sections read in total
+  routing: served=10010 no_quarry=45 too_close=198 not_the_quarry=1 no_field=21 wrong_field=123 unwalkable=2
+  census       0.008 ms/tick over 299 calls
+  blackboard   0.001 ms/tick over 30 calls
+  flow_scan    0.102 ms/tick over 35 calls
+  flow_admin   0.003 ms/tick over 942 calls
+  sweep        0.000 ms/tick over 4 calls
+  shared total  0.114 ms/tick
+done
+
