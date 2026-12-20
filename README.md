@@ -4,6 +4,7 @@
 ※CPUだけでも一応動きますが、RTX40以降を強く推奨します。
 
 MC 26.2 / Java 25 / Fabric
+RTX 4060 Laptop / i7-12650H
 
 # Features:
 - ネザーゲートを禁止。
@@ -44,12 +45,85 @@ MC 26.2 / Java 25 / Fabric
 | SMOKER | 煙幕を焚いてくる敵。でもこれ、DRAGGERのイカ墨で代替できそう。他にもL4D2やGTFOからいろいろ参考にできないか、そのうち考える。 |
 
 # Visuals:
+<table>
+  <tr>
+    <td width="50%">
+      <img src="benchmark/1-runner-charge.gif" alt="RUNNER charging" width="100%"><br>
+      <b>死ぬ気でつっこんでくるRUNNER</b><br>
+      高所にいる村人が突き落とすための一撃をくらう
+    </td>
+    <td width="50%">
+      <img src="benchmark/2-runner-parkour.gif" alt="RUNNER parkour" width="100%"><br>
+      <b>華麗にパルクールを決めてくるRUNNER</b><br>
+      高低差のあるナナメジャンプや段飛ばしもする
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="benchmark/3-climber-tower.gif" alt="CLIMBER on a tower" width="100%"><br>
+      <b>返しのついた塔を登ってくるCLIMBER</b><br>
+      クモと違って、こっちは天井も気にせず迂回してくる
+    </td>
+    <td width="50%">
+      <img src="benchmark/4-climber-platform.gif" alt="CLIMBER to a floating platform" width="100%"><br>
+      <b>浮いた足場にもくるCLIMBER</b><br>
+      直接は迫らずに、より高い場所によじ登ってから降下してくる
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="benchmark/5-leech-water.gif" alt="LEECH swarm in water" width="100%"><br>
+      <b>水の中に逃げ込むと……</b><br>
+      無数の小さな虫の群れに囲まれて、陸に上がるまでボコボコにされる
+    </td>
+    <td width="50%">
+      <img src="benchmark/6-hound-flank.gif" alt="HOUND flanking" width="100%"><br>
+      <b>移動する獲物の左右後方をマーク</b><br>
+      ゾンビ犬の行動方針は、現実の狼の狩りを参考にしました
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="benchmark/7-golem-upset.gif" alt="Horde vs iron golem" width="100%"><br>
+      <b>アイアンゴーレムへの大番狂わせ</b><br>
+      タゲを取る係と、囲んで殺す係に動的に分かれて倒しています
+    </td>
+    <td width="50%">
+      <img src="benchmark/8-dragger-hook.gif" alt="DRAGGER hook shot" width="100%"><br>
+      <b>逃げようとした村人……</b><br>
+      DRAGGERにフックショットを当てられ、群れの中にひきずりこまれています
+    </td>
+  </tr>
+</table>
 
-死ぬ気でつっこんでくるRUNNER (高所にいる村人が突き落とすための一撃をくらう)
-華麗にパルクールを決めてくるRUNNER (高低差のあるナナメジャンプや段飛ばしもする)
-返しのついた塔を登ってくるCLIMBER (クモと違って、こっちは天井も気にせず迂回してくる)
-浮いた足場にもくるCLIMBER (直接は迫らずに、より高い場所によじ登ってから降下してくる)
-水の中に逃げ込むと…… (無数の小さな虫の群れに囲まれて、陸に上がるまでボコボコにされる)
-移動する獲物の左右後方をマーク (ゾンビ犬の行動方針は、現実の狼の狩りを参考にしました)
-アイアンゴーレムへの大番狂わせ (タゲを取る係と、囲んで殺す係に動的に分かれて倒しています)
-逃げようとした村人…… (DRAGGERにフックショットを当てられ、群れの中にひきずりこまれています)
+# Performance:
+バニラのゾンビは1体ずつA*で道を探すせいで、大量にスポーンさせたときに重たくなります！
+SKULLは群れ全体に1枚のフローフィールドを渡し、地図作りを殆どGPUに任せることで、
+より賢くてこわ～い敵の追加と、バニラよりも軽量な処理を実現しています！
+![1,000体のときの、1ティックごとの処理時間](benchmark/timeline_1000.png)
+
+### Results (1,000 zombies)
+| | CPU (A*) | GPU (フローフィールド) |
+|---|---|---|
+| 1ティックの平均 | 98.2 ms | 23.7 ms（約4倍速） |
+| 道探しにかかる時間 | 72.1 ms | 約2.5 ms（約29倍速） |
+| 1回の道の問い合わせ（中央値） | 490 µs | 1.9 µs |
+| 50 ms を超えたティック | 93.4% | 1.5% |
+※1ティックが50 msを超えるとラグります。CPUだけだと、1,000体でほぼ毎ティックラグります。
+<table>
+  <tr>
+    <td width="50%"><img src="benchmark/tick_time.png" width="100%"></td>
+    <td width="50%"><img src="benchmark/path_time.png" width="100%"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="benchmark/lag_share.png" width="100%"></td>
+    <td width="50%"><img src="benchmark/lookup_latency.png" width="100%"></td>
+  </tr>
+</table>
+![ゾンビの種類の組み合わせごとの比較](benchmark/scenarios.png)
+詳しい条件と生データは[benchmark/RESULTS.md](benchmark/RESULTS.md)をご覧ください。
+
+### How it works
+ダイクストラ法は近い順に1マスずつ確定させるせいで、GPUが遊んでしまい、相性が悪いです。そのため、カオス緩和法を使います。
+地図のバッファは完成を待たずに差し替えます。1秒(=50ms=20tick)ごとに更新しますが、ちょっとのモタつきやランダムネスは逆にゾンビっぽいです。
+更新するときは、ブロックがアップデートした区画だけ読み直します。ただこれだと"一直線の逃走"で撒かれてしまうため、プレイヤーから14ブロック以内はCPUに切り替えます。

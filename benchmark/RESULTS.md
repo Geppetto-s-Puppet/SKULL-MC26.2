@@ -19,12 +19,6 @@ Mod の標準設定（遠くのゾンビの AI を間引く。CPU と GPU の両
 | 400 | 18.3 ms | **7.9 ms** | **2.3倍** | 0.6% → 0.0% |
 | 800 | 43.4 ms | **18.1 ms** | **2.4倍** | 25.9% → 0.1% |
 
-## 応募用の英文
-
-> Built a CUDA flow-field pathfinder for a Minecraft server mod. With 1,000 zombies chasing targets, mean server tick time fell from 98.2 ms to 23.7 ms (4.1x) compared with the same mod's per-agent A* on the CPU, and server-thread pathfinding time fell from 72.1 ms to 2.4 ms per tick (30x). RTX 4060 Laptop GPU, i7-12650H, AI throttling disabled.
-
-> With the mod's default settings, mean tick time at 800 zombies fell from 43.4 ms to 18.1 ms (2.4x), and ticks over the 50 ms budget fell from 25.9% to 0.1%.
-
 ## 計測の条件
 
 - RTX 4060 Laptop GPU、Core i7-12650H、RAM 16 GB、Windows 11。Minecraft 26.2 / Fabric、Java 25。
@@ -32,4 +26,4 @@ Mod の標準設定（遠くのゾンビの AI を間引く。CPU と GPU の両
 - 最初の表は AI の間引きなし。ゾンビ数は負荷をかけるための数。
 - 実際の地形、プレイヤーがいるサーバー、他の PC では測っていない。
 
-`results/` が生データ、`code/` が計測に使ったコード。
+`.csv` と `notes.txt` が生データ、`Bench*.java` が計測に使ったコード。
